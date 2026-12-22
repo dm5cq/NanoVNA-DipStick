@@ -67,6 +67,9 @@ PORT 2 / THRU, RF CHECK, Ton, Halten in Tune Mode, Rufzeichen, Messungen speiche
 - Geprüft im Emulator mit der echten Firmware: das OV-C15-Logo kommt Punkt für Punkt so heraus
   wie in der Vorschau der Seite.
 
+**Test-Checkliste und Kurzanleitung zum Ausdrucken (PDF):** `dm5cq/NanoVNA-F_DipStick-DM5CQ_Testcheckliste_DE.pdf`,
+englisch `dm5cq/NanoVNA-F_DipStick-DM5CQ_Test-Checklist_EN.pdf` (erzeugt mit `tools/dm5cq/guide/make_guide.py`).
+
 ## Aufspielen
 
 1. Datei in `update.bin` umbenennen.

@@ -23,6 +23,7 @@
 > bootloader takes (measured on HW 2.2). Settings and calibrations of earlier builds are kept.
 > The simulator runs clean for this board (`-DDT_F1 -DDT_FV2_USB`, see LIESMICH-DM5CQ.md) and for all others.
 > HW 2.3/3.x owners please report in [issue #52](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/52).
+> Printable test checklist and quick guide: `dm5cq/NanoVNA-F_DipStick-DM5CQ_Test-Checklist_EN.pdf` (German: `..._Testcheckliste_DE.pdf`).
 > All thanks to HamRadioDude (DipStick) and OE4JHW / AlpineRadioWaves (EasyVNA-TNG). German notes and the
 > test list: `LIESMICH-DM5CQ.md`.
 
