@@ -142,3 +142,72 @@ int dt_f1_rfcheck(const char *rows[][2]) {
   n++;
   return n;
 }
+
+/* ---------------- start picture (DM5CQ) ----------------
+   64 KB from FLASH2_BASE + 0x10800 (0x0804C800). A header, then the picture in runs of one of 16
+   colours: two bytes a run, colour in the top 4 bits, length - 1 (0..4095) in the other 12, left to
+   right and top to bottom. Made and sent by tools/dm5cq/bootbild.html with the console's "logo". */
+#define F1_LOGO_ADDR  (FLASH2_BASE + 0x10800u)
+#define F1_LOGO_SIZE  0x10000u
+#define F1_LOGO_MAGIC 0x4F474F4Cu              /* "LOGO" */
+#define F1_LOGO_MAXW  480
+#define F1_LOGO_MAXH  520
+typedef struct {
+  uint32_t magic, size;                        /* size: bytes of runs after this header */
+  uint16_t w, h;
+  uint32_t sum;                                /* FNV-1a of the runs */
+  uint16_t pal[16];                            /* RGB565 */
+} f1_logo_t;
+_Static_assert(sizeof(f1_logo_t) == 48, "the header tools/dm5cq/bootbild.html writes");
+_Static_assert(F1_LOGO_ADDR + F1_LOGO_SIZE <= FLASH2_BASE + FLASH2_SIZE, "the picture is inside the flash area");
+
+static uint32_t f1_fnv(const uint8_t *p, uint32_t n) {
+  uint32_t h = 2166136261u;
+  while (n--) h = (h ^ *p++) * 16777619u;
+  return h;
+}
+static const f1_logo_t *f1_logo_ok(void) {
+  const f1_logo_t *L = (const f1_logo_t *)F1_LOGO_ADDR;
+  if (L->magic != F1_LOGO_MAGIC || !L->w || L->w > F1_LOGO_MAXW || !L->h || L->h > F1_LOGO_MAXH ||
+      L->size < 2 || L->size > F1_LOGO_SIZE - sizeof *L) return NULL;
+  if (f1_fnv((const uint8_t *)(L + 1), L->size) != L->sum) return NULL;
+  return L;
+}
+/* Draws the picture centred, its top at y0. Returns its bottom line, or 0 if there is none. */
+int dt_f1_logo_draw(int y0) {
+  const f1_logo_t *L = f1_logo_ok();
+  if (!L) return 0;
+  uint16_t pal[16];
+  for (int i = 0; i < 16; i++) pal[i] = (uint16_t)((L->pal[i] >> 8) | (L->pal[i] << 8));   /* as lcd_blit_swapped wants */
+  const uint8_t *d = (const uint8_t *)(L + 1);
+  uint16_t *row = spi_buffer;
+  int w = L->w, h = L->h, x0 = (LCD_W - w) / 2, x = 0, y = 0;
+  for (uint32_t i = 0; i + 1 < L->size && y < h; i += 2) {
+    uint16_t c = pal[d[i] >> 4];
+    int len = (((d[i] & 15) << 8) | d[i + 1]) + 1;
+    while (len-- && y < h) {
+      row[x++] = c;
+      if (x == w) { lcd_blit_swapped(x0, y0 + y, w, 1, row); x = 0; y++; }
+    }
+  }
+  return y0 + h;
+}
+void dt_f1_logo_info(char *b) {
+  const f1_logo_t *L = f1_logo_ok();
+  if (!L) { memcpy(b, "logo none", 10); return; }
+  char *p = b;
+  memcpy(p, "logo ", 5); p = fmt_int(p + 5, L->w); *p++ = 'x'; p = fmt_int(p, L->h);
+  *p++ = ' '; p = fmt_int(p, (int32_t)L->size); memcpy(p, " bytes", 7);
+}
+int dt_f1_logo_begin(void) {
+  for (uint32_t a = 0; a < F1_LOGO_SIZE; a += FLASH2_SECTOR)        /* a sector at a time: USB is served between */
+    if (!flash2_erase(F1_LOGO_ADDR + a, FLASH2_SECTOR)) return 0;
+  return 1;
+}
+int dt_f1_logo_write(uint32_t off, const uint8_t *d, int n) {
+  if ((off & 1) || n <= 0 || off >= F1_LOGO_SIZE || (uint32_t)n > F1_LOGO_SIZE - off) return 0;
+  for (int i = 0; i < n; i++) if (((const uint8_t *)F1_LOGO_ADDR)[off + i] != 0xFF) return 0;   /* only into wiped flash */
+  return flash2_write(F1_LOGO_ADDR + off, d, (uint32_t)n);
+}
+int dt_f1_logo_check(void) { return f1_logo_ok() != NULL; }
+int dt_f1_logo_clear(void) { return flash2_erase(F1_LOGO_ADDR, FLASH2_SECTOR); }

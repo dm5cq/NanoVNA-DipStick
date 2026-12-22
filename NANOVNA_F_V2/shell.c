@@ -45,7 +45,11 @@ static uint8_t sh_peek(uint32_t addr);                          /* a byte of fla
 #endif
 #define SH_VERSION_NUM "0.17.3"          /* what "version" answers: a number PC programs can compare */
 
+#ifdef DT_F1
+#define SH_LINE   160                    /* DM5CQ: "logo w" lines carry 64 bytes of a start picture as hex */
+#else
 #define SH_LINE   64
+#endif
 #define SH_KEEP   201                    /* scan points kept for frequencies and data */
 #define SH_POINTS_MAX 1024
 #define SH_F_MIN  50000u
@@ -225,6 +229,7 @@ static void sh_cmd_dump(const char *a) {
     sh_puts(b); sh_nl(); }
 }
 
+
 static void sh_cmd_raw(const char *a) {
   static const char *const name[3] = {"ref", "port1", "port2"};
   int ok, db10[3], lo[3], hi[3];
@@ -255,6 +260,37 @@ static void sh_prompt(void) { sh_puts("ch> "); }
 
 /* The program on the computer has gone quiet: the screen sweeps again (pause ends) and data is its sweep */
 static void shell_session_end(void) { shell_paused = 0; sh_kept_n = 0; }
+
+#ifdef DT_F1
+/* DM5CQ: the start picture, sent by tools/dm5cq/bootbild.html.
+     logo                 what is stored: "logo 400x400 12345 bytes" or "logo none"
+     logo begin           wipes the picture's 64 KB
+     logo w <off> <hex>   writes up to 64 bytes at <off> (even, into wiped flash only)
+     logo end             checks the picture (size, checksum): "ok" or "bad"
+     logo clear           removes it (the start screen is as before) */
+static void sh_cmd_logo(const char *a) {
+  int ok = 1;
+  while (*a == ' ') a++;
+  if (!*a) { char b[48]; dt_f1_logo_info(b); sh_puts(b); sh_nl(); return; }
+  if (sh_is(a, "begin", &a)) { sh_puts(dt_f1_logo_begin() ? "ok\r\n" : "erase failed\r\n"); return; }
+  if (sh_is(a, "end", &a)) { sh_puts(dt_f1_logo_check() ? "ok\r\n" : "bad\r\n"); return; }
+  if (sh_is(a, "clear", &a)) { sh_puts(dt_f1_logo_clear() ? "ok\r\n" : "erase failed\r\n"); return; }
+  if (sh_is(a, "w", &a)) {
+    uint32_t off = sh_num(&a, &ok);
+    uint8_t d[64];
+    int n = 0;
+    while (*a == ' ') a++;
+    for (; ok && a[0] && a[1] && n < 64; a += 2) {
+      int h = a[0] <= '9' ? a[0] - '0' : (a[0] | 32) - 'a' + 10, l = a[1] <= '9' ? a[1] - '0' : (a[1] | 32) - 'a' + 10;
+      if (h < 0 || h > 15 || l < 0 || l > 15) ok = 0; else d[n++] = (uint8_t)(h << 4 | l);
+    }
+    if (!ok || !n || !sh_end(a)) { sh_puts("usage: logo w <offset> <hex bytes>\r\n"); return; }
+    sh_puts(dt_f1_logo_write(off, d, n) ? "ok\r\n" : "write refused\r\n");
+    return;
+  }
+  sh_puts("usage: logo [begin | w <offset> <hex> | end | clear]\r\n");
+}
+#endif
 
 /* Run the line that is waiting, if there is one. Only from the top of the main loop. */
 static void shell_run(void) {
@@ -287,6 +323,9 @@ static void shell_run(void) {
   }
   else if (sh_is(l, "raw", &a)) sh_cmd_raw(a);
   else if (sh_is(l, "dump", &a)) sh_cmd_dump(a);
+#ifdef DT_F1
+  else if (sh_is(l, "logo", &a)) sh_cmd_logo(a);
+#endif
   else { sh_puts(l); sh_puts("?\r\n"); }
   sh_len = 0; sh_ready = 0;
   sh_prompt();

@@ -915,6 +915,12 @@ int  dt_f1_call_save(const char *s);
 int  dt_f1_log_add(const char *band, uint16_t saved_seq, float swr, uint32_t f_dip);
 void dt_f1_beep(uint32_t hz, uint32_t ms);
 int  dt_f1_rfcheck(const char *rows[][2]);
+int  dt_f1_logo_draw(int y0);
+void dt_f1_logo_info(char *b);
+int  dt_f1_logo_begin(void);
+int  dt_f1_logo_write(uint32_t off, const uint8_t *d, int n);
+int  dt_f1_logo_check(void);
+int  dt_f1_logo_clear(void);
 #endif
 
 // The layout is 480 x 798 real pixels on a 480 x 800 panel: centred, the edge colours carried into the one-line margins
@@ -1267,7 +1273,14 @@ int main(void) {
 #else
   if (!xtal) stop("Clock crystal not running", "DipStick cannot measure without it.");
 #endif
+#ifdef DT_F1
+  // DM5CQ fork: the start picture, if one was loaded (tools/dm5cq/bootbild.html); the text goes under it
+  int f1_logo_bottom = dt_f1_logo_draw(30);
+  int f1_y = f1_logo_bottom ? f1_logo_bottom + 20 : 300;   // call sign; DipStick, version and signal follow
+  text(LCD_W / 2, f1_logo_bottom ? f1_y + 50 : 380, &dt_font_big, C_ACCENT, C_BG, 1, "DipStick");
+#else
   text(LCD_W / 2, 380, &dt_font_big, C_ACCENT, C_BG, 1, "DipStick");
+#endif
   int rf = rf_init();
   if (!(rf & RF_ADC_RUNNING)) stop("Receiver sampling did not start", "Please report this.");
 #ifdef DT_FV3                               // never run on a real unit: say what was found, for reports
@@ -1278,8 +1291,9 @@ int main(void) {
 #endif
 #ifdef DT_F1                                // DM5CQ fork: the call sign, big, and the version
   f1_call_load();
-  if (dt_owner[0]) text(LCD_W / 2, 300, &dt_font_title, C_TEXT, C_BG, 1, dt_owner);
-  text(LCD_W / 2, 440, &dt_font_body, C_MUTED, C_BG, 1, "NanoVNA-F \x80 " DT_FV2_VERSION " \x80 TNX HamRadioDude, OE4JHW");
+  if (dt_owner[0]) text(LCD_W / 2, f1_y, &dt_font_title, C_TEXT, C_BG, 1, dt_owner);
+  int f1_ty = f1_logo_bottom ? f1_y + 100 : 440;
+  text(LCD_W / 2, f1_ty, &dt_font_body, C_MUTED, C_BG, 1, "NanoVNA-F \x80 " DT_FV2_VERSION " \x80 TNX HamRadioDude, OE4JHW");
   { // signal levels at 10 MHz, for reports: both should be well above the noise with nothing connected
     rf_meas_t m; char b[48], *p = b;
     rf_set_freq(10000000u);
@@ -1289,9 +1303,9 @@ int main(void) {
     memcpy(p, " dB, port ", 10); p += 10;
     p = fmt_int(p, (int32_t)rf_level_db(&m.dut, 480));
     memcpy(p, " dB", 4);
-    text(LCD_W / 2, 466, &dt_font_body, m.ok ? C_TEXT : C_BAD, C_BG, 1, m.ok ? b : "Signal check: no samples");
+    text(LCD_W / 2, f1_ty + 26, &dt_font_body, m.ok ? C_TEXT : C_BAD, C_BG, 1, m.ok ? b : "Signal check: no samples");
   }
-  delay_ms(2500);
+  delay_ms(f1_logo_bottom ? 3500 : 2500);
 #elif defined(DT_DEEPVNA)                           // never run on a real unit: say what was found, for reports
   text(LCD_W / 2, 440, &dt_font_body, C_MUTED, C_BG, 1, "Experimental build for the DeepVNA 101");
   if (!(rf & RF_SI5351_FOUND)) text(LCD_W / 2, 470, &dt_font_body, C_BAD, C_BG, 1, "Signal source (Si5351) does not answer");

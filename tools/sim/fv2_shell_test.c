@@ -40,6 +40,19 @@ static void sh_busy(void) { busy_calls++; }
 static uint8_t flash[64];
 static uint8_t sh_peek(uint32_t addr) { return flash[addr & 63]; }
 #define SH_VERSION_TEXT "DipStick TEST"
+#ifdef DT_F1
+// DM5CQ: the start picture's flash, as a buffer (dm5cq_f1.c does this on the unit)
+static uint8_t logo_mem[0x10000]; static int logo_checked;
+static void dt_f1_logo_info(char *b) { strcpy(b, logo_mem[0] == 'L' ? "logo 2x1 2 bytes" : "logo none"); }
+static int dt_f1_logo_begin(void) { memset(logo_mem, 0xFF, sizeof logo_mem); return 1; }
+static int dt_f1_logo_write(uint32_t off, const uint8_t *d, int n) {
+  if ((off & 1) || off + (uint32_t)n > sizeof logo_mem) return 0;
+  for (int i = 0; i < n; i++) if (logo_mem[off + i] != 0xFF) return 0;
+  memcpy(logo_mem + off, d, (size_t)n); return 1;
+}
+static int dt_f1_logo_check(void) { logo_checked++; return logo_mem[0] == 'L'; }
+static int dt_f1_logo_clear(void) { memset(logo_mem, 0xFF, 2048); return 1; }
+#endif
 #include "../../NANOVNA_F_V2/shell.c"
 
 // Type a line and run it; returns what came back
@@ -77,9 +90,9 @@ int main(void) {
   expect("an unknown command is said back with a question mark", !strcmp(run("bogus 1 2\r"), "bogus 1 2\r\nbogus 1 2?\r\nch> "));
   expect("a command is a whole word", strstr(run("versions\r"), "versions?") && strstr(run("dat\r"), "dat?"));
   expect("backspace takes a character back", !strcmp(run("versiom\bn\r"), "versiom\b \bn\r\n0.17.3\r\nch> "));
-  { char longline[200]; memset(longline, 'x', 199); longline[198] = '\r'; longline[199] = 0;
+  { char longline[SH_LINE + 140]; memset(longline, 'x', sizeof longline - 1); longline[sizeof longline - 2] = '\r'; longline[sizeof longline - 1] = 0;
     run(longline);
-    expect("an overlong line is cut, not overrun", sh_len == 0 && strlen(sh_line) == SH_LINE - 1 && strstr(out, "?\r\nch> ") && out_n < 200); }
+    expect("an overlong line is cut, not overrun", sh_len == 0 && strlen(sh_line) == SH_LINE - 1 && strstr(out, "?\r\nch> ") && out_n < 2 * SH_LINE + 20); }
   { static const char ctl[] = {'v', 1, 2, 27, 'e', 'r', 's', 'i', 'o', 'n', (char)200, '\r', 0};
     expect("control characters and bytes above ASCII are ignored", strstr(run(ctl), "0.17.3")); }
 
@@ -170,6 +183,22 @@ int main(void) {
     for (unsigned i = 0; i < sizeof v / sizeof v[0]; i++) { sh_float(b, v[i]); if (strlen(b) > 16 || strstr(b, "nan") || strchr(b, 'e') || strchr(b, ':')) ok = 0; }
     sh_float(b, 12345.0f);
     expect("numbers always print as plain decimals a PC can read: no exponent, no nan, out-of-range held at 9999", ok && !strcmp(b, "9999.000000000")); }
+#ifdef DT_F1
+  expect("logo: none stored", strstr(run("logo\r"), "logo none"));
+  expect("logo begin wipes", strstr(run("logo begin\r"), "\r\nok\r\n") && logo_mem[100] == 0xFF);
+  { char l[200] = "logo w 48 ", *p = l + 10;
+    for (int i = 0; i < 64; i++) { sprintf(p, "%02X", (i * 7) & 255); p += 2; }
+    strcpy(p, "\r");
+    expect("logo w: a 140-character line with 64 bytes is taken whole", strstr(run(l), "\r\nok\r\n") && logo_mem[48] == 0 && logo_mem[48 + 63] == ((63 * 7) & 255));
+    expect("logo w: the same bytes again are refused (flash is written once)", strstr(run(l), "write refused")); }
+  expect("logo w: odd offset refused", strstr(run("logo w 49 AA\r"), "write refused"));
+  expect("logo w: bad hex is a usage error", strstr(run("logo w 0 4G\r"), "usage"));
+  expect("logo end: no header yet, bad", strstr(run("logo end\r"), "bad"));
+  expect("logo w: the header last", strstr(run("logo w 0 4C4F474F\r"), "\r\nok\r\n") && logo_mem[0] == 'L');
+  expect("logo end: ok", strstr(run("logo end\r"), "\r\nok\r\n"));
+  expect("logo: says what is stored", strstr(run("logo\r"), "logo 2x1"));
+  expect("logo clear", strstr(run("logo clear\r"), "ok") && strstr(run("logo\r"), "logo none"));
+#endif
   printf("\n%s: %d failure(s)\n", fails ? "FAILED" : "ALL PASSED", fails);
   return fails != 0;
 }

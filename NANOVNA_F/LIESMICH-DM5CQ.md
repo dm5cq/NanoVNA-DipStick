@@ -1,6 +1,6 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-4`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-5`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
@@ -51,6 +51,21 @@ Die Oberfläche ist die von DipStick.
   Millisekunde schickt: kommen 0,3 s keine, ist kein PC mehr dran. Die Lade-Anzeige erkennt das
   Abziehen des Ladegeräts jetzt schon bei 25 mV Spannungsabfall (vorher 60 mV).
   RF CHECK zeigt bei USB „no cable / no PC“, „cable in, port not set up“ oder „CONNECTED“.
+
+**Version 4:** Am Gerät geprüft (HW 2.2, DM5CQ): **alle Tests GO** – USB, Lade-Anzeige,
+PORT 2 / THRU, RF CHECK, Ton, Halten in Tune Mode, Rufzeichen, Messungen speichern und am PC abrufen.
+
+**Version 5: eigenes Startbild**
+- Ein eigenes Bild (z. B. das Logo des Ortsverbands) erscheint beim Einschalten über dem Rufzeichen.
+- Austauschen am PC mit `tools/dm5cq/bootbild.html` (Deutsch und Englisch, Chrome oder Edge):
+  Bild wählen, Breite einstellen, „Ins Gerät laden“. Löschen geht dort auch.
+- Das Bild wird auf 16 Farben gebracht und darf bis 480 × 520 Punkte und 64 KB groß sein.
+  Es liegt im Flash ab 0x0804C800, getrennt von Programm, Kalibrierungen und Einstellungen.
+  Ein Firmware-Update löscht es nicht.
+- Übertragung mit dem neuen Konsolenbefehl `logo` (begin / w / end / clear). Der Kopf mit der
+  Prüfsumme wird zuletzt geschrieben: ein abgebrochenes Bild wird nie angezeigt.
+- Geprüft im Emulator mit der echten Firmware: das OV-C15-Logo kommt Punkt für Punkt so heraus
+  wie in der Vorschau der Seite.
 
 ## Aufspielen
 
