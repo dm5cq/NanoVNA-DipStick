@@ -64,6 +64,12 @@
 #endif
 /* The D+ pull-up that tells the PC a device is there. Rev.D: inside the chip (USBCFG bit 1, 0 = on).
    Rev.C: switched by PC10, high = on, as the stock firmware does (docs/fv2-stock-shell/README.md). */
+#if defined(DT_F1) && !defined(USB_PULLUP)
+/* The original NanoVNA-F (DM5CQ): PC10 as well, but nothing else makes it an output. The bootloader does
+   so only in its update mode, so after a normal start the pin was an input, the pull-up stayed off and
+   the PC never saw the unit. Set it here, as EasyVNA-TNG-F does (checked on HW 2.2). */
+#define USB_PULLUP(on) do { if (on) PIN_HI(GPIOC, 10); else PIN_LO(GPIOC, 10); pin_mode(GPIOC, 10, PM_OUT2); } while (0)
+#endif
 #ifndef USB_PULLUP
 #ifdef DT_FV2_REVC
 #define USB_PULLUP(on) do { if (on) PIN_HI(GPIOC, 10); else PIN_LO(GPIOC, 10); } while (0)

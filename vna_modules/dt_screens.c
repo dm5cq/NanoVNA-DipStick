@@ -66,11 +66,12 @@ const dt_theme_t dt_themes[DT_THEME_COUNT] = {
 
 #ifdef DT_F1
 // DM5CQ: SWR in four colours, in every theme but Night (reds only there):
-// green to 1.50, blue to 2.50, orange to 2.99, red from 3.0
+// green to 1.50, blue to 2.50 (yellow in AMBER), orange to 2.99, red from 3.0
 #define DT_SWR_GOOD 1.5f
 static const dt_theme_t *T;              // (the theme in use, set in dt_render)
 static dt_color_t swr_col(float s) {
   if (T == &dt_themes[1]) return s <= 2.5f ? dt_themes[1].good : dt_themes[1].warn;
+  if (T == &dt_themes[6] && s >= 1.505f && s < 2.505f) return DT_RGB(255, 224, 64);   // AMBER: warm yellow, not blue
   return s < 1.505f ? DT_RGB(46, 224, 127) : s < 2.505f ? DT_RGB(77, 163, 255)
        : s < 2.995f ? DT_RGB(255, 158, 27) : DT_RGB(255, 64, 64);
 }

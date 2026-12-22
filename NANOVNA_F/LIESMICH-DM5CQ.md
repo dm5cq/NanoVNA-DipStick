@@ -1,6 +1,6 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-2`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-3`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
@@ -17,7 +17,7 @@ Die Oberfläche ist die von DipStick.
 **Neu in Version 2:**
 - **Bessere Lesbarkeit:** kleine Schrift fett und größer, hellere Beschriftungen, Kurven doppelt so dick.
   Lange Hilfetexte kommen in Seiten (MORE blättert).
-- **SWR-Farben:** bis 1,50 grün (GOOD), bis 2,50 blau (OK), bis 2,99 orange (HIGH), ab 3,0 rot (BAD).
+- **SWR-Farben:** bis 1,50 grün (GOOD), bis 2,50 blau (OK, im Thema AMBER gelb), bis 2,99 orange (HIGH), ab 3,0 rot (BAD).
   Die SWR-Kurve wechselt die Farbe mit dem Wert.
 - **Themen CONTRAST und AMBER** (Settings → Theme).
 - **PORT 2 / THRU (S21):** Kalibrieren mit THRU-Schritt, dann gehen die DipStick-Seiten
@@ -36,6 +36,12 @@ Die Oberfläche ist die von DipStick.
   ZF, Prozessor-Temperatur, Akku und USB.
 - **NanoVNA-Saver:** Das Gerät meldet sich jetzt als „NanoVNA-F“ (nicht mehr „F_V2“), mit 1,3 GHz
   und gemessenem PORT 2.
+
+**Version 3 (Korrektur):**
+- **USB:** Der Pin PC10, der dem PC „Gerät angesteckt“ meldet, wurde nie als Ausgang geschaltet.
+  Das hat nur geklappt, wenn der Bootloader ihn so hinterlassen hatte. Jetzt schaltet die Firmware
+  ihn selbst, wie EasyVNA-TNG-F.
+- **AMBER:** SWR 1,51 bis 2,50 in warmem Gelb statt Blau.
 
 ## Aufspielen
 
