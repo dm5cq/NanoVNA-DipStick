@@ -26,7 +26,7 @@ Die Oberfläche ist die von DipStick.
 - **Rufzeichen:** Settings → Call sign. Eingabe über eine Tastatur auf dem Touchscreen (A–Z, 0–9, / und -,
   bis 10 Zeichen). Es steht groß beim Start und im Hauptmenü.
 - **Messungen speichern:** In Antenna Check mit **SAVE**. Das Gerät hebt die letzten 20 Sweeps auf.
-  Am PC holt die Seite `tools/dm5cq/messungen.html` sie über USB ab und macht daraus **PNG-Bilder**,
+  Am PC holt die Seite `tools/dm5cq/messungen.html` (englisch: `measurements.html`) sie über USB ab und macht daraus **PNG-Bilder**,
   **CSV-Tabellen** und **.s1p-Dateien**.
 - **Ton beim besten SWR:** In Tune Mode piept es bei jedem neuen besten SWR (unter 3).
   Abschalten: Settings → Tune beep.
@@ -42,6 +42,8 @@ Die Oberfläche ist die von DipStick.
   Das hat nur geklappt, wenn der Bootloader ihn so hinterlassen hatte. Jetzt schaltet die Firmware
   ihn selbst, wie EasyVNA-TNG-F.
 - **AMBER:** SWR 1,51 bis 2,50 in warmem Gelb statt Blau.
+- **Am Gerät geprüft (HW 2.2, DM5CQ):** USB wird wieder erkannt, die gespeicherten Messungen kommen
+  über die PC-Seite als Bilder an.
 
 ## Aufspielen
 

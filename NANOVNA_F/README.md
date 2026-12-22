@@ -6,13 +6,13 @@
 >
 > | Added | Where it comes from / state |
 > |---|---|
-> | USB console (`DT_FV2_USB`) with its interrupt (vector 20); PC10 (D+ pull-up) made an output in usb_start (V0.2-DM5CQ-3: after a normal start the bootloader leaves it an input) | EasyVNA-TNG-F; checked on HW 2.2 (CFG 1, COM port) |
+> | USB console (`DT_FV2_USB`) with its interrupt (vector 20); PC10 (D+ pull-up) made an output in usb_start (V0.2-DM5CQ-3: after a normal start the bootloader leaves it an input) | checked on HW 2.2 with V0.2-DM5CQ-3 (COM port) |
 > | Brightness, *Dim after*, charge mark `83%+`, 23 cm gain step | EasyVNA-TNG-F; checked on HW 2.2 |
 > | PORT 2 (S21) through the codec's IN1: THRU step, Loss / Gain, Filter Check, Choke Check | receiver code from EasyVNA-TNG-F (THRU 0 dB on HW 2.2); in DipStick new, simulator only |
 > | SWR colours (green to 1.5, blue to 2.5, orange under 3, red from 3), curves 4 px coloured by SWR | new; simulator |
 > | Bolder, bigger small print (Atkinson 700, `dtfont.py ... 1.5 f1`), help in pages, CONTRAST and AMBER themes | new; simulator |
 > | Call sign with an on-screen keyboard (Settings), shown at start and on the main menu | new; simulator |
-> | Measurement log: SAVE in Antenna Check keeps the last 20 sweeps (1 KB each at 0x08047800); `tools/dm5cq/messungen.html` reads them with `dump` over USB (Web Serial) and makes PNG, CSV and .s1p | new; page tested with a synthetic dump |
+> | Measurement log: SAVE in Antenna Check keeps the last 20 sweeps (1 KB each at 0x08047800); `tools/dm5cq/measurements.html` (English) or `messungen.html` (German) reads them with `dump` over USB (Web Serial) and makes PNG, CSV and .s1p | checked on HW 2.2 with V0.2-DM5CQ-3 (read over USB, pictures as expected) |
 > | Tune beep at each new best SWR (Settings > Tune beep), hold - / + on the screen to step faster | new; simulator |
 > | RF CHECK (Settings): raw levels 1 MHz to 1296 MHz, IF, chip temperature, battery, USB | EasyVNA-TNG-F's check; simulator |
 > | `info` answers `Board: NanoVNA-F` (NanoVNA-Saver's 1.5 GHz class, not F_V2), scan with mask 4 measures S21 | new; shell test |
