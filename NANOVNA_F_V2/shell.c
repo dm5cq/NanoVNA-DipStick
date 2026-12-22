@@ -265,7 +265,9 @@ static void shell_run(void) {
   else if (sh_is(l, "help", &a)) sh_puts("Commands: help info version scan sweep frequencies data pause resume vbat gain raw dump\r\n");
   else if (sh_is(l, "version", &a)) sh_puts(SH_VERSION_NUM "\r\n");
   else if (sh_is(l, "info", &a))
-#ifdef SH_KEEP_S11_ONLY
+#if defined(DT_F1)                        /* DM5CQ fork: PC programs (NanoVNA-Saver) tell the board by this line */
+    sh_puts("Board: NanoVNA-F\r\nFirmware: " SH_VERSION_TEXT "\r\nRange: 50 kHz - 1.3 GHz\r\nPort 2 (S21): measured (codec IN1)\r\n");
+#elif defined(SH_KEEP_S11_ONLY)
     sh_puts("Board: NanoVNA-F_V2\r\nFirmware: " SH_VERSION_TEXT "\r\nRange: 50 kHz - 3 GHz\r\nPort 2 (S21): not measured\r\n");
 #else
     sh_puts("Board: NanoVNA-F_V2\r\nFirmware: " SH_VERSION_TEXT "\r\nRange: 50 kHz - 3 GHz\r\nPort 2 (S21): experimental\r\n");

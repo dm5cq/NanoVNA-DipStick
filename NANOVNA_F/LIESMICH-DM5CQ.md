@@ -1,21 +1,41 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-1`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-2`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
 Die Oberfläche ist die von DipStick.
 
-## Was dazugekommen ist
+## Was drin ist
 
-- **USB mit Interrupt:** Das Gerät meldet sich am PC als COM-Port (ohne "Code 10").
-  Befehle vom PC zeigen "PC CONNECTED" auf dem Bildschirm.
-- **Helligkeit** 25 / 50 / 75 / 100 % unter SETTINGS → Brightness.
-- **Dimmen** nach 1, 2, 5 oder 10 Minuten oder nie (SETTINGS → Dim after, Standard 5 min).
-  Der erste Tastendruck oder die erste Berührung weckt nur den Bildschirm.
-- **Lade-Anzeige:** Beim Laden steht oben rechts z. B. `83%+` in Grün.
-- **23 cm:** eigene Verstärkungsstufe über 1080 MHz.
-- **SWR bis 2,0 in Grün** (vorher bis 1,5).
+**Aus Version 1 (am Gerät geprüft):**
+- USB mit Interrupt: COM-Port am PC ohne „Code 10“.
+- Helligkeit 25 / 50 / 75 / 100 % und Dimmen nach 1, 2, 5, 10 Minuten oder nie.
+- Lade-Anzeige: oben rechts z. B. `83%+` in Grün.
+- 23 cm: eigene Verstärkungsstufe über 1080 MHz.
+
+**Neu in Version 2:**
+- **Bessere Lesbarkeit:** kleine Schrift fett und größer, hellere Beschriftungen, Kurven doppelt so dick.
+  Lange Hilfetexte kommen in Seiten (MORE blättert).
+- **SWR-Farben:** bis 1,50 grün (GOOD), bis 2,50 blau (OK), bis 2,99 orange (HIGH), ab 3,0 rot (BAD).
+  Die SWR-Kurve wechselt die Farbe mit dem Wert.
+- **Themen CONTRAST und AMBER** (Settings → Theme).
+- **PORT 2 / THRU (S21):** Kalibrieren mit THRU-Schritt, dann gehen die DipStick-Seiten
+  Loss / Gain, Filter Check und Choke Check (Mantelwellensperre). Messung über den Codec-Eingang IN1,
+  wie in EasyVNA-TNG-F (dort THRU 0 dB am Gerät geprüft).
+- **Rufzeichen:** Settings → Call sign. Eingabe über eine Tastatur auf dem Touchscreen (A–Z, 0–9, / und -,
+  bis 10 Zeichen). Es steht groß beim Start und im Hauptmenü.
+- **Messungen speichern:** In Antenna Check mit **SAVE**. Das Gerät hebt die letzten 20 Sweeps auf.
+  Am PC holt die Seite `tools/dm5cq/messungen.html` sie über USB ab und macht daraus **PNG-Bilder**,
+  **CSV-Tabellen** und **.s1p-Dateien**.
+- **Ton beim besten SWR:** In Tune Mode piept es bei jedem neuen besten SWR (unter 3).
+  Abschalten: Settings → Tune beep.
+- **Schneller verstellen:** In Tune Mode „–“ oder „+“ auf dem Bildschirm gedrückt halten.
+  Nach 2 und 4 Sekunden wird es schneller (wie bei den Tasten).
+- **RF CHECK:** Settings → RF check. Pegel von Referenz und Port bei 1 MHz bis 1296 MHz,
+  ZF, Prozessor-Temperatur, Akku und USB.
+- **NanoVNA-Saver:** Das Gerät meldet sich jetzt als „NanoVNA-F“ (nicht mehr „F_V2“), mit 1,3 GHz
+  und gemessenem PORT 2.
 
 ## Aufspielen
 
@@ -23,18 +43,35 @@ Die Oberfläche ist die von DipStick.
 2. Mittlere Taste halten und einschalten, die Datei auf das Laufwerk kopieren.
 3. Aus- und wieder einschalten.
 
-Zurück zur Original-Firmware: genauso mit der `update.bin` von Deepelec.
+Kalibrierungen und Einstellungen bleiben erhalten. Zurück zur Original-Firmware: genauso mit der
+`update.bin` von Deepelec.
 
-## Kurzer Test nach dem Aufspielen
+## Test am Gerät
 
-Der Code für USB, Helligkeit, Dimmen und Laden ist aus EasyVNA-TNG-F übernommen und dort geprüft.
-Er läuft hier aber in einer anderen Firmware, deshalb einmal kurz schauen:
+Neu und noch nicht am Gerät geprüft sind: PORT 2 in DipStick, Rufzeichen, Messungen speichern,
+Ton, Halten in Tune Mode, RF CHECK, Erkennung in NanoVNA-Saver. Bitte einmal durchgehen:
 
-1. Startet das Gerät und zeigt DipStick?
-2. SETTINGS → Brightness: wird es heller und dunkler?
-3. Dim after auf 1 min: wird es nach einer Minute dunkel, weckt eine Taste es auf?
-4. USB-Kabel am PC: erscheint ein COM-Port ohne Warnzeichen?
-5. 50-Ohm-Last nach Kalibrierung: SWR nahe 1,0 und grün?
+1. **Start:** Rufzeichen eingeben (Settings → Call sign → tippen → SAVE), aus- und einschalten.
+   Steht es groß auf dem Startbildschirm und im Hauptmenü?
+2. **SWR-Farben:** Antenne messen. Passen Farbe und Wort zum Wert?
+3. **RF CHECK** mit offenem PORT 1: PORT-Werte groß (über 1000)? Mit 50-Ohm-Last: PORT klein (unter etwa 300)?
+   Die Werte bitte mit den Fotos aus EasyVNA-TNG-F vergleichen.
+4. **PORT 2:** Calibrate mit OPEN, SHORT, LOAD und **THRU** (kurzes Kabel PORT 1 → PORT 2).
+   Danach Advanced → Loss / Gain mit dem Kabel: etwa 0 dB? Ohne Kabel: tief (−40 dB oder weniger)?
+5. **Tune Mode:** piept es, wenn das SWR besser wird? „+“ gedrückt halten: wird es schneller?
+6. **Speichern:** in Antenna Check SAVE drücken. Am PC `messungen.html` in Chrome oder Edge öffnen,
+   „Mit NanoVNA verbinden“, COM-Port wählen. Erscheint die Messung als Bild?
+7. **NanoVNA-Saver:** verbinden, einen Sweep machen (bis 1,3 GHz). Kommen S11 und S21?
+   Optional mit Python: `python3 tools/fv2_shell_replay.py COM8` (braucht `pip install pyserial`).
+
+## Technik
+
+- Programm 151 KB von 160 KB (Grenze des Bootloaders, an HW 2.2 gemessen).
+- Rufzeichen und Messungen liegen im Flash ab 0x08047000 (22 KB), hinter DipSticks eigenem Bereich.
+  Die Einstellungen der Original-Firmware liegen bei 0x08078000 und werden nicht berührt.
+- Schrift: Atkinson Hyperlegible (SIL OFL), mit `tools/dtfont.py ... 1.5 f1` erzeugt.
+- Simulator: alle Tests laufen durch, auch die neuen für den NanoVNA-F (Rufzeichen-Tastatur,
+  RF CHECK, Ton, Speichern, PORT-2-Seiten, NanoVNA-Saver-Kennung).
 
 ## Quellen und Dank
 
@@ -42,3 +79,4 @@ Er läuft hier aber in einer anderen Firmware, deshalb einmal kurz schauen:
 - EasyVNA-TNG: https://github.com/AlpineRadioWaves/EasyVNA (OE4JHW)
 - EasyVNA-TNG-F: https://github.com/dm5cq/NanoVNA-N_2_EaesyVVA-TNG (DM5CQ)
 - Original-Firmware NanoVNA-F: https://github.com/flyoob/NanoVNA-F (BH5HNU / Deepelec)
+- NanoVNA-Saver: https://github.com/NanoVNA-Saver/nanovna-saver

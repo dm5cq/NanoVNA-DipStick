@@ -50,7 +50,16 @@ void lcd_set_flip(bool flip);
 enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT, V_ADV,
        V_CUSTOM,     // V_CUSTOM: BANDS > Custom range (only with DT_CUSTOM_RANGE)
        V_FILTER, V_CHOKE,   // Filter Check and Choke Check on PORT 2 (only with DT_S21)
-       V_PC };       // V_PC: a program on the computer is using the unit (the F V2 USB console)
+       V_PC,         // V_PC: a program on the computer is using the unit (the F V2 USB console)
+       V_CALL, V_RFC };   // DM5CQ fork (original NanoVNA-F): call sign entry, RF check
+#ifdef DT_F1
+static void dt_call_open(void);
+static void dt_rfc_run(void);
+static void dt_touch_repeat(int k);
+static char dt_call_buf[12];                       // the call sign being typed
+static const char *dt_rfc_rows[10][2];             // RF check: label, value
+static uint8_t dt_rfc_n;
+#endif
 
 // Main menu entries
 // Cable Check coax types: velocity factor (typical; foam and solid versions differ)
@@ -106,7 +115,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V0.2-DM5CQ-1"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, green SWR
+#define DT_FV2_VERSION "V0.2-DM5CQ-2"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -141,8 +150,10 @@ static void dt_fv2_set_lcd(const uint8_t id[3]) {
 enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE, S_DFU };
 #elif defined(DT_F1)
 // The original NanoVNA-F (DM5CQ fork): like the F V3, but with brightness and dimming (PA2 / timer 2,
-// checked on HW 2.2). Entries past S_COUNT are never listed; DT_LIST_MAX is 13 for this board.
-enum { S_THEME, S_BRIGHT, S_DIM, S_JOG, S_TOUCH, S_REF, S_ITU, S_ABOUT, S_COUNT, S_SCREEN = S_COUNT, S_GEN, S_BACKUP, S_RESTORE, S_DFU };
+// checked on HW 2.2), call sign, tune beep and RF check. Entries past S_COUNT are never listed;
+// DT_LIST_MAX is 16 for this board.
+enum { S_THEME, S_BRIGHT, S_DIM, S_CALL, S_BEEP, S_JOG, S_TOUCH, S_REF, S_ITU, S_RFC, S_ABOUT, S_COUNT,
+       S_SCREEN = S_COUNT, S_GEN, S_BACKUP, S_RESTORE, S_DFU };
 #elif defined(DT_FV2_DIMMER)
 // NanoVNA-F V2: no SD card, no H4 generator chip, firmware goes in through its own
 // U-disk bootloader. Entries past S_COUNT are never listed (their code stays as is);
@@ -1172,6 +1183,9 @@ static void dt_build_model(void) {
       int m = dt_dim_minutes();
       if (m) { char *e = dt_fmt_uint(dim, m); memcpy(e, " min", 5); } else memcpy(dim, "Never", 6);
       M.items[S_DIM].label = "Dim after";           M.items[S_DIM].value = dim; }
+    M.items[S_CALL].label = "Call sign";            M.items[S_CALL].value = dt_owner[0] ? dt_owner : "none";
+    M.items[S_BEEP].label = "Tune beep";            M.items[S_BEEP].value = DT_F1_BEEP_OFF ? "Off" : "On";
+    M.items[S_RFC].label = "RF check";              M.items[S_RFC].value = "receiver";
 #endif
     M.items[S_ABOUT].label = "About";
     M.n_items = S_COUNT;
@@ -1183,6 +1197,9 @@ static void dt_build_model(void) {
            : U.sel == S_ITU ? "IARU Region 1 Europe/Africa, 2 Americas, 3 Asia-Pacific. Sets Antenna Check MODE targets and band edges."
 #ifdef DT_F1
            : U.sel == S_DIM ? "The screen dims after this long without a key or touch. The first press only wakes it."
+           : U.sel == S_CALL ? "Shown big when the unit starts and on the main menu, and kept with each saved measurement."
+           : U.sel == S_BEEP ? "Tune Mode beeps each time the SWR reaches a new best: tune without looking at the screen."
+           : U.sel == S_RFC ? "Raw receiver levels from 1 MHz to 1296 MHz. Try it with PORT 1 open and with a 50 " OHM " load."
 #endif
            : U.sel == S_TOUCH ? "Use the stylus or a fingernail, not a fingertip. A fingertip gives a rough calibration, and taps then land a little off."
 #if defined(DT_DEEPVNA)
@@ -1494,6 +1511,20 @@ static void dt_build_model(void) {
     dt_set_keys("BACK", NULL, NULL, NULL);
     break;
   }
+#ifdef DT_F1
+  case V_CALL:
+    M.screen = DT_SCR_KEYPAD; M.title = "CALL SIGN"; M.kp_alpha = 1;
+    M.kp_text = dt_call_buf;
+    dt_set_keys("BACK", "CLEAR", "SAVE", NULL);
+    break;
+  case V_RFC:
+    M.screen = DT_SCR_LIST; M.title = "RF CHECK"; M.sel = 255;
+    for (int i = 0; i < dt_rfc_n; i++) { M.items[i].label = dt_rfc_rows[i][0]; M.items[i].value = dt_rfc_rows[i][1]; }
+    M.n_items = dt_rfc_n;
+    M.note = "PORT 1 open: PORT well over 1000. 50 " OHM " load: PORT low, under about 300. REF over 1000 everywhere.";
+    dt_set_keys("BACK", "REDO", NULL, NULL);
+    break;
+#endif
   case V_KEYPAD:
     M.screen = DT_SCR_KEYPAD; M.title = U.kp_target ? "ENTER TARGET" : "ENTER FREQUENCY";
     M.kp_text = U.kp;
@@ -1638,6 +1669,10 @@ bool dt_ui_draw(uint16_t redraw) {
     }
     if (U.view == V_TUNE) {
       dt_tune_read(&U.tune_swr, &U.tune_r, &U.tune_x);
+#ifdef DT_F1
+      // DM5CQ fork: a short beep at each new best SWR (below 3), so a tuner can be set by ear
+      if (U.tune_swr < 3.0f && U.tune_best && U.tune_swr < U.tune_best - 0.005f) dt_f1_beep(2400, 40);
+#endif
       if (U.tune_swr < 50.0f && (!U.tune_best || U.tune_swr < U.tune_best)) U.tune_best = U.tune_swr;
       U.tune_have = 1;
       U.dirty = true;
@@ -2735,6 +2770,10 @@ static void dt_back(void) {
       break;
     case V_CAL_DONE:  dt_go(V_MENU, M_CHECK); break;
     case V_SETTINGS:  dt_go(V_MENU, M_SETTINGS); break;
+#ifdef DT_F1
+    case V_CALL:      dt_go(V_SETTINGS, S_CALL); break;
+    case V_RFC:       dt_go(V_SETTINGS, S_RFC); break;
+#endif
     case V_ABOUT:     dt_go(V_SETTINGS, S_ABOUT); break;
     case V_SAVED:     dt_go(V_MENU, M_SAVED); break;
     case V_TUNE:      dt_go(V_MENU, M_TUNE); break;
@@ -3214,7 +3253,10 @@ static void dt_select(void) {
 #endif
                      break;
 #ifdef DT_F1
-      case S_DIM:    config._spare = (uint8_t)((config._spare + 1) % 5); break;   // 5, 10, never, 1, 2 min
+      case S_DIM:    config._spare = (uint8_t)((config._spare & 0x80) | ((config._spare & 0x7F) + 1) % 5); break;   // 5, 10, never, 1, 2 min
+      case S_BEEP:   config._spare ^= 0x80; if (!DT_F1_BEEP_OFF) dt_f1_beep(2000, 60); break;
+      case S_CALL:   dt_call_open(); return;
+      case S_RFC:    dt_rfc_run(); dt_go(V_RFC, 0); return;
 #endif
       case S_SCREEN: DT_CFG_FLAGS ^= DT_FLAG_ROT_ALT; dt_apply_rotation(); break;
       case S_JOG:    DT_CFG_FLAGS ^= DT_FLAG_JOG_REV; break;
@@ -3245,6 +3287,10 @@ static void dt_select(void) {
     U.dirty = true;
     break;
   case V_ABOUT: dt_back(); break;
+#ifdef DT_F1
+  case V_CALL:  dt_f1_call_save(dt_call_buf); dt_back(); break;   // jog push: SAVE
+  case V_RFC:   dt_rfc_run(); U.dirty = true; break;               // jog push: REDO
+#endif
   case V_SAVED: dt_saved_compare(U.sel); break;
   case V_TUNE:  U.tune_step = (U.tune_step + 1) % DT_TUNE_STEPS; U.dirty = true; break;   // jog push: next step
   case V_CHART:
@@ -3364,6 +3410,10 @@ static void dt_key(int k) {
         dt_go(V_CAL_SETUP, sel);
       } else {                                      // SAVE, then show it in the list
         int i = dt_saved_add();
+#ifdef DT_F1
+        // DM5CQ fork: the whole sweep goes to the measurement log as well, for the PC (dm5cq_f1.c)
+        if (i >= 0) dt_f1_log_add(dt_bands[dt_band].name, DT_SAVED_AREA[i].seq, U.res.swr, U.res.f_dip);
+#endif
         if (i >= 0) { U.del_armed = 0; dt_go(V_SAVED, i); }
       }
     }
@@ -3420,6 +3470,17 @@ static void dt_key(int k) {
     }
     if (k == 2) dt_saved_compare(U.sel);
     break;
+#ifdef DT_F1
+  case V_CALL:                                     // BACK, CLEAR, SAVE
+    if (k == 0) dt_back();
+    if (k == 1) { dt_call_buf[0] = 0; U.dirty = true; }
+    if (k == 2) { dt_f1_call_save(dt_call_buf); dt_back(); }
+    break;
+  case V_RFC:                                      // BACK, REDO
+    if (k == 0) dt_back();
+    if (k == 1) { dt_rfc_run(); U.dirty = true; }
+    break;
+#endif
   case V_TUNE:
     if (k == 0) dt_go(V_MENU, M_TUNE);
     if (k == 1) { U.tune_step = (U.tune_step + 1) % DT_TUNE_STEPS; U.dirty = true; }
@@ -3569,6 +3630,36 @@ static void dt_help_open(void) {
   dt_go(V_HELP, 0);
 }
 
+#ifdef DT_F1
+static void dt_call_open(void) {
+  strncpy(dt_call_buf, dt_owner, sizeof dt_call_buf - 1);
+  dt_call_buf[sizeof dt_call_buf - 1] = 0;
+  if (strlen(dt_call_buf) > 10) dt_call_buf[10] = 0;
+  dt_go(V_CALL, 0);
+}
+static void dt_rfc_run(void) {
+  dt_rfc_n = (uint8_t)dt_f1_rfcheck(dt_rfc_rows);
+  dt_sweep_fresh = false;                          // the receiver was moved: the next sweep starts afresh
+}
+// Tune Mode, - or + held on the screen: steps again and again, faster the longer it is held (as the keys)
+static void dt_touch_repeat(int k) {
+  systime_t t0 = chVTGetSystemTimeX(), last = t0;
+  int n = 0;
+  if (U.dirty) dt_render();
+  while (touch_check() != EVT_TOUCH_NONE && !dt_console_waiting()) {
+    chThdSleepMilliseconds(10);
+    systime_t now = chVTGetSystemTimeX();
+    if (now - t0 < MS2ST(400)) continue;
+    if (now - last < (n < 8 ? MS2ST(120) : MS2ST(60))) continue;
+    last = now;
+    int steps = n < 24 ? 1 : n < 48 ? 3 : 8;      // faster after 2 s, faster still after 4 s
+    for (int i = 0; i < steps; i++) dt_key(k);
+    n++;
+    if (U.dirty) dt_render();
+  }
+}
+#endif
+
 static void dt_touch(int lx, int ly) {
   int x, y;
   dt_touch_to_portrait(lx, ly, &x, &y);
@@ -3577,6 +3668,9 @@ static void dt_touch(int lx, int ly) {
     dt_build_model();                              // key layout for this view
     int k = dt_key_at(&M, x);
     if (k >= 0) dt_key(k);
+#ifdef DT_F1
+    if (U.view == V_TUNE && (k == 2 || k == 3)) dt_touch_repeat(k);   // DM5CQ: hold - or + to step faster
+#endif
     return;
   }
 #ifndef DT_V2
@@ -3646,6 +3740,15 @@ static void dt_touch(int lx, int ly) {
     if (y >= DT_CABLE_COAX_Y && y < DT_CABLE_COAX_Y + DT_CHECK_ROW_H) { dt_coax_open(); return; }
   }
   if (U.view == V_KEYPAD) { char c = dt_kp_key_at(x, y); if (c) dt_kp_press(c); }
+#ifdef DT_F1
+  if (U.view == V_CALL) {                          // DM5CQ: a letter, a digit, / or -, or < to take one back
+    char c = dt_kp_alpha_at(x, y);
+    int n = (int)strlen(dt_call_buf);
+    if (c == '<') { if (n) dt_call_buf[n - 1] = 0; }
+    else if (c && n < 10) { dt_call_buf[n] = c; dt_call_buf[n + 1] = 0; }
+    if (c) U.dirty = true;
+  }
+#endif
   if (U.view == V_CHART) {                         // tap the chart: marker there
     dt_build_model();
     int i = dt_chart_hit(&M, x, y);

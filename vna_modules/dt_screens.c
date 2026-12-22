@@ -2042,7 +2042,34 @@ char dt_kp_key_at(int x, int y) {
   return dt_kp_keys[(y - DT_KP_Y) / DT_KP_ROW_H * 3 + x * 3 / DT_W];
 }
 
+// DM5CQ fork: the call sign keyboard, 7 x 6 keys from DT_KP_Y down to the soft keys
+static const char dt_kp_alpha[43] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ/-0123456789   <";
+#define DT_KPA_ROW_H ((DT_KEYS_Y - DT_KP_Y - 6) / 6)
+char dt_kp_alpha_at(int x, int y) {
+  if (y < DT_KP_Y || y >= DT_KP_Y + 6 * DT_KPA_ROW_H || x < 0 || x >= DT_W) return 0;
+  char c = dt_kp_alpha[(y - DT_KP_Y) / DT_KPA_ROW_H * 7 + x * 7 / DT_W];
+  return c == ' ' ? 0 : c;
+}
+static void build_alpha(const dt_model_t *m) {
+  int y = DT_STATUS_H + 8, h = DT_KP_Y - y - 10;
+  highlight(y, h, T->accent);
+  const char *t = m->kp_text && *m->kp_text ? m->kp_text : NULL;
+  dt_text(18, y + 10, &dt_font_title, t ? T->strong : T->muted, DT_LEFT, t ? t : "-");
+  dt_text(18, y + h - 24, &dt_font_small, T->muted, DT_LEFT, "Up to 10: letters, digits, / and -");
+  for (int r = 0; r <= 6; r++) dt_hline(0, DT_KP_Y + r * DT_KPA_ROW_H, DT_W, 1, T->border);   // a grid: few shapes
+  for (int c = 1; c < 7; c++) dt_vline(c * DT_W / 7, DT_KP_Y, 6 * DT_KPA_ROW_H, 1, T->border);
+  for (int i = 0; i < 42; i++) {
+    if (dt_kp_alpha[i] == ' ') continue;
+    int c = i % 7, r = i / 7;
+    int kx = c * DT_W / 7, kw = (c + 1) * DT_W / 7 - kx, ky = DT_KP_Y + r * DT_KPA_ROW_H;
+    char s[2] = {dt_kp_alpha[i], 0};
+    bool del = s[0] == '<';                           // take one back
+    dt_text(kx + kw / 2, ky + (DT_KPA_ROW_H - dt_font_big.height) / 2, &dt_font_big, del ? T->accent_text : T->text, DT_CENTER, del ? "DEL" : dt_strdup(s));
+  }
+}
+
 static void build_keypad(const dt_model_t *m) {
+  if (m->kp_alpha) { build_alpha(m); return; }
   // Entry box
   int y = DT_STATUS_H + 8, h = DT_KP_Y - y - 10;
   highlight(y, h, T->accent);

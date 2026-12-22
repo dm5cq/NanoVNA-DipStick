@@ -87,7 +87,7 @@ enum { DT_CHART_SWR = 0, DT_CHART_SMITH, DT_CHART_RX, DT_CHART_COUNT,
 #define DTM_VALID      0x80
 
 #ifdef DT_F1
-#define DT_LIST_MAX   13              // DM5CQ: the original NanoVNA-F lists Dim after as well
+#define DT_LIST_MAX   16              // DM5CQ: the original NanoVNA-F lists Dim after, Call sign, Tune beep, RF check
 #else
 #define DT_LIST_MAX   12
 #endif
@@ -191,6 +191,7 @@ typedef struct {
   // keypad
   const char *kp_text;         // digits typed so far
   const char *kp_err;          // why the last entry was refused, or NULL
+  uint8_t kp_alpha;            // DM5CQ fork: letters and digits (call sign), not a frequency
   // list screens (menu, bands, setup, settings)
   dt_item_t items[DT_LIST_MAX];
   uint8_t n_items, sel, numbered;
@@ -318,6 +319,7 @@ int dt_chart_hit(const dt_model_t *m, int x, int y);
 #define DT_KP_ROW_H   (DT_SMALL ? 46 : 76)
 // Key under a touch: '0'-'9', '.', '<' (backspace) or 0 for none
 char dt_kp_key_at(int x, int y);
+char dt_kp_alpha_at(int x, int y);   // DM5CQ fork: the call sign keyboard (0 = no key)
 // Custom velocity-factor keypad (same grid): 0..11, or -1
 int dt_vf_key_at(int x, int y);
 #define DT_KEY_DOWN   "\x01"

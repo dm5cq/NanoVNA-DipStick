@@ -1,23 +1,28 @@
 # DipStick for the original NanoVNA-F (experimental)
 
-> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V0.2-DM5CQ-1`).** DipStick's screens, plus the parts
+> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V0.2-DM5CQ-2`).** DipStick's screens, plus the parts
 > that were worked out and checked on a NanoVNA-F **HW 2.2** (Deepelec) for
 > [EasyVNA-TNG-F](https://github.com/dm5cq/NanoVNA-N_2_EaesyVVA-TNG):
 >
-> | Added | Taken from EasyVNA-TNG-F, checked there on HW 2.2 |
+> | Added | Where it comes from / state |
 > |---|---|
-> | USB console (`DT_FV2_USB`) with its interrupt (vector 20) | polled USB gave Windows "Code 10"; with the interrupt the port is set up (CFG 1, COM port) |
-> | Brightness 25/50/75/100 % and *Dim after* 1/2/5/10 min or never | PA2 / timer 2 as the stock firmware: prescaler 71, period 1999 |
-> | Charge mark: `83%+` in green | voltage rise of 60 mV within 30 s, or a USB link |
-> | Fifth gain step above 1080 MHz (23 cm), +10 dB on both channels | open port at 1296 MHz steady |
-> | SWR up to 2.0 drawn in green (was 1.5) | – |
+> | USB console (`DT_FV2_USB`) with its interrupt (vector 20) | EasyVNA-TNG-F; checked on HW 2.2 (CFG 1, COM port) |
+> | Brightness, *Dim after*, charge mark `83%+`, 23 cm gain step | EasyVNA-TNG-F; checked on HW 2.2 |
+> | PORT 2 (S21) through the codec's IN1: THRU step, Loss / Gain, Filter Check, Choke Check | receiver code from EasyVNA-TNG-F (THRU 0 dB on HW 2.2); in DipStick new, simulator only |
+> | SWR colours (green to 1.5, blue to 2.5, orange under 3, red from 3), curves 4 px coloured by SWR | new; simulator |
+> | Bolder, bigger small print (Atkinson 700, `dtfont.py ... 1.5 f1`), help in pages, CONTRAST and AMBER themes | new; simulator |
+> | Call sign with an on-screen keyboard (Settings), shown at start and on the main menu | new; simulator |
+> | Measurement log: SAVE in Antenna Check keeps the last 20 sweeps (1 KB each at 0x08047800); `tools/dm5cq/messungen.html` reads them with `dump` over USB (Web Serial) and makes PNG, CSV and .s1p | new; page tested with a synthetic dump |
+> | Tune beep at each new best SWR (Settings > Tune beep), hold - / + on the screen to step faster | new; simulator |
+> | RF CHECK (Settings): raw levels 1 MHz to 1296 MHz, IF, chip temperature, battery, USB | EasyVNA-TNG-F's check; simulator |
+> | `info` answers `Board: NanoVNA-F` (NanoVNA-Saver's 1.5 GHz class, not F_V2), scan with mask 4 measures S21 | new; shell test |
 >
-> Built with `-Os`, 139,652 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
-> bootloader takes (measured on HW 2.2). The settings for *Dim after* use `config._spare`
-> (0 = 5 min), so a unit coming from V0.2 keeps its calibrations and settings.
-> USB and dimming are checked on HW 2.2 only; HW 2.3/3.x owners please report in
-> [issue #52](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/52).
-> All thanks to HamRadioDude (DipStick) and OE4JHW / AlpineRadioWaves (EasyVNA-TNG). German notes: `LIESMICH-DM5CQ.md`.
+> Built with `-Os`, 151,160 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
+> bootloader takes (measured on HW 2.2). Settings and calibrations of earlier builds are kept.
+> The simulator runs clean for this board (`-DDT_F1 -DDT_FV2_USB`, see LIESMICH-DM5CQ.md) and for all others.
+> HW 2.3/3.x owners please report in [issue #52](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/52).
+> All thanks to HamRadioDude (DipStick) and OE4JHW / AlpineRadioWaves (EasyVNA-TNG). German notes and the
+> test list: `LIESMICH-DM5CQ.md`.
 
 This folder is a DipStick build for the original NanoVNA-F: the 4.3 inch unit by BH5HNU / Deepelec,
 hardware 2.2, 2.3, 3.1 and 3.2 (the DeepVNA 101). It is **not** for the NanoVNA-F V2 or V3, which

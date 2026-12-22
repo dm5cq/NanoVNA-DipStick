@@ -92,6 +92,11 @@ void lcd_blit_swapped(int x, int y, int w, int h, const uint16_t *px);
    what is kept sits well above it: six calibrations. (Up to V0.3 it was at 0x0803C000, five.) */
 #define FLASH2_BASE   0x08060000u
 #define FLASH2_SIZE   0xD000u
+#elif defined(DT_F1)
+/* The original NanoVNA-F, DM5CQ fork: as Rev.C, plus 22 KB for the call sign and the measurement log
+   (NANOVNA_F/dm5cq_f1.c), to 0x0804C800. The stock firmware's settings are at 0x08078000. */
+#define FLASH2_BASE   0x0803C000u
+#define FLASH2_SIZE   0x10800u
 #elif defined(DT_FV2_REVC)
 #define FLASH2_BASE   0x0803C000u       /* no second bank: the space after the program (see link_revc.ld) */
 #define FLASH2_SIZE   0xB000u           /* just what dipstick.c uses; the stock settings start at 0x08048000 */
@@ -111,6 +116,7 @@ void encoder_init(void);         /* rotary encoder on PC7 / PC9 (interrupt), pus
 void bat_init(void);
 #ifdef DT_F1
 void backlight_set(int pct);     /* DM5CQ: PA2 / timer 2, 5..100 % (as the stock firmware) */
+void buzzer_tone(uint32_t hz);   /* DM5CQ: PA10 / timer 1 channel 3; 0 = silent (pin low) */
 extern uint16_t bat_sw_mv[2];   /* original NanoVNA-F: the battery pin in mV with PA15 low, and with PA15 high */
 int  hw_f1_is_32(void);         /* original NanoVNA-F: 1 on hardware 3.2 */
 #endif

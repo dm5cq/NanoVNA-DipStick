@@ -1060,3 +1060,38 @@ void backlight_set(int pct) {
   TIM2F_CCR3 = (uint32_t)pct * 20;
 }
 #endif
+
+#if defined(DT_F1)
+/* Buzzer, from EasyVNA-TNG-F (alarm checked on HW 2.2 by DM5CQ): PA10 is the stock firmware's BEEP pin,
+   timer 1 channel 3. Idle low, as the stock firmware and DipStick leave it. hz = 0: silent. */
+#define TIM1F_CR1   REG(0x40012C00)
+#define TIM1F_EGR   REG(0x40012C14)
+#define TIM1F_CCMR2 REG(0x40012C1C)
+#define TIM1F_CCER  REG(0x40012C20)
+#define TIM1F_PSC   REG(0x40012C28)
+#define TIM1F_ARR   REG(0x40012C2C)
+#define TIM1F_CCR3  REG(0x40012C3C)
+#define TIM1F_BDTR  REG(0x40012C44)
+#define RCC_APB2ENR_F1BZ REG(0x40021018)
+void buzzer_tone(uint32_t hz) {
+  if (!hz) {
+    TIM1F_CR1 = 0;
+    PIN_LO(GPIOA, 10); pin_mode(GPIOA, 10, PM_OUT2);
+    return;
+  }
+  if (hz < 100) hz = 100;
+  if (hz > 8000) hz = 8000;
+  uint32_t arr = cpu_hz / 16u / hz - 1;
+  RCC_APB2ENR_F1BZ |= 1u << 11;
+  TIM1F_CR1 = 0;
+  TIM1F_PSC = 15;
+  TIM1F_ARR = arr;
+  TIM1F_CCR3 = (arr + 1) / 2;
+  TIM1F_CCMR2 = 6u << 4;
+  TIM1F_CCER = 1u << 8;
+  TIM1F_BDTR = 1u << 15;
+  TIM1F_EGR = 1;
+  TIM1F_CR1 = 1u;
+  pin_mode(GPIOA, 10, PM_AF50);
+}
+#endif

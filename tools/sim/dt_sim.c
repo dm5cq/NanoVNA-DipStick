@@ -166,6 +166,18 @@ static int dt_dim_minutes(void) { return dt_dim_min[config._spare % 5]; }
 #endif
 static int sim_charging = SIM_CHARGING;   // -DSIM_CHARGING=1: screenshots with the charge mark
 static int dt_charging(void) { return sim_charging; }
+#define DT_F1_BEEP_OFF (config._spare & 0x80)
+static char sim_call[12]; static int sim_logs, sim_beeps;
+int dt_f1_call_save(const char *s) { strncpy(sim_call, s, 11); return 1; }
+int dt_f1_log_add(const char *band, uint16_t saved_seq, float swr, uint32_t f_dip) { (void)band; (void)saved_seq; (void)swr; (void)f_dip; return ++sim_logs; }
+void dt_f1_beep(uint32_t hz, uint32_t ms) { (void)hz; (void)ms; if (!DT_F1_BEEP_OFF) sim_beeps++; }
+int dt_f1_rfcheck(const char *rows[][2]) {
+  static const char *const r[10][2] = {{"1 MHz", "REF 9120  PORT 7278"}, {"10 MHz", "REF 9050  PORT 7010"}, {"145 MHz", "REF 8800  PORT 6120"},
+    {"435 MHz", "REF 8410  PORT 5230"}, {"900 MHz", "REF 7600  PORT 4254"}, {"1296 MHz", "REF 8868  PORT 1066"},
+    {"IF (5000 Hz)", "5000 Hz"}, {"Processor", "31 C (approx.)"}, {"Battery", "4012 mV"}, {"USB", "CONNECTED"}};
+  for (int i = 0; i < 10; i++) { rows[i][0] = r[i][0]; rows[i][1] = r[i][1]; }
+  return 10;
+}
 #else
 static struct { uint8_t _reserved[4]; uint8_t _brightness; uint8_t _band_mode; } config = {{0}, 70, 0};
 #endif
@@ -496,7 +508,7 @@ static void sim_flash_write(const void *buf) { memcpy(fake_flash, buf, DT_RESULT
 // Test driver
 //------------------------------------------------------------------------------
 static int fails, shot_n;
-static const char *view_name[] = {"MENU", "CHECK", "MULTI", "GROUPS", "BANDS", "CAL_SETUP", "CAL_STEP", "CAL_DONE", "SETTINGS", "ABOUT", "SAVED", "TUNE", "KEYPAD", "CHART", "CABLE", "HELP", "CABLE_TBL", "COAXT", "ADV", "CUSTOM", "FILTER", "CHOKE", "PC"};
+static const char *view_name[] = {"MENU", "CHECK", "MULTI", "GROUPS", "BANDS", "CAL_SETUP", "CAL_STEP", "CAL_DONE", "SETTINGS", "ABOUT", "SAVED", "TUNE", "KEYPAD", "CHART", "CABLE", "HELP", "CABLE_TBL", "COAXT", "ADV", "CUSTOM", "FILTER", "CHOKE", "PC", "CALL", "RFC"};
 
 // Every soft-key label must be drawable in the key font (dt_screens.c soft_keys: dt_font_bodyb).
 // The fonts are subsets (tools/dtfont.py), and a character outside the subset has an empty glyph,
@@ -646,6 +658,8 @@ static int dt_sim_v2(void) {
   dt_go(V_CAL_SETUP, 0); dt_build_model(); shot("v2_cal_setup");
 #ifdef DT_CAL_EVERYTHING
   expect("four ranges, the fourth 1 GHz to 3 GHz, then 1 MHz to 1 GHz", M.n_items == 5 && !strcmp(M.items[3].label, "1 GHz to 3 GHz") && !strcmp(M.items[4].label, "1 MHz to 1 GHz (rough)"));
+#elif defined(DT_F1)
+  expect("four ranges, the fourth 1 to 1.3 GHz", M.n_items == 4 && !strcmp(M.items[3].label, "1 to 1.3 GHz"));
 #else
   expect("four ranges, the fourth 1 to 3 GHz", M.n_items == 4 && !strcmp(M.items[3].label, "1 to 3 GHz"));
 #endif
@@ -831,6 +845,41 @@ static void pc_mode(void) {
   expect_view(V_SETTINGS, 3);
 }
 
+#ifdef DT_F1
+// DM5CQ fork: call sign keyboard, RF check, tune beep, measurement log
+static void call_tap(char ch) {
+  static const char keys[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ/-0123456789   <";
+  int i = (int)(strchr(keys, ch) - keys), rh = (DT_KEYS_Y - DT_KP_Y - 6) / 6;
+  tap((i % 7) * DT_W / 7 + DT_W / 14, DT_KP_Y + (i / 7) * rh + rh / 2);
+}
+static void dm5cq_tests(void) {
+  printf("DM5CQ. Call sign, RF check, tune beep, measurement log\n");
+  dt_go(V_SETTINGS, S_CALL); dt_build_model();
+  expect("eleven settings listed", M.n_items == 11);
+  snap("f1_settings");
+  push(); expect_view(V_CALL, 0);
+  keyl("CLEAR");
+  for (const char *c = "DM5CQ/P"; *c; c++) call_tap(*c);
+  expect("the keyboard types DM5CQ/P", !strcmp(dt_call_buf, "DM5CQ/P"));
+  snap("f1_call");
+  call_tap('<'); expect("DEL takes one back", !strcmp(dt_call_buf, "DM5CQ/"));
+  for (int i = 0; i < 8; i++) call_tap('X');
+  expect("no more than 10 characters", strlen(dt_call_buf) == 10);
+  keyl("CLEAR"); for (const char *c = "OE8KKS"; *c; c++) call_tap(*c);
+  keyl("SAVE"); expect("SAVE stores it", !strcmp(sim_call, "OE8KKS")); expect_view(V_SETTINGS, S_CALL);
+  dt_go(V_SETTINGS, S_RFC); push(); expect_view(V_RFC, 0);
+  snap("f1_rfcheck");
+  keyl("REDO"); expect_view(V_RFC, 0); keyl("BACK"); expect_view(V_SETTINGS, S_RFC);
+  dt_select_band(5); dt_band = 5; dt_go(V_CHECK, 0); loop_once(); dt_tune_open(); loop_once(); loop_once();
+  { int b = sim_beeps; U.tune_best = 2.0f; loop_once();
+    expect("Tune Mode beeps at a new best SWR", sim_beeps > b);
+    config._spare |= 0x80; b = sim_beeps; U.tune_best = 2.0f; loop_once();
+    expect("no beep with Tune beep off", sim_beeps == b);
+    config._spare &= 0x7F; }
+  dt_go(V_CHECK, 0); loop_once(); loop_once();
+  { int l = sim_logs; keyl("SAVE"); expect("SAVE also writes the measurement log", sim_logs == l + 1); }
+}
+#endif
 static int dt_sim_fv2(void) {
   printf("FV2. NanoVNA-F V2 build\n");
   dt_ui_start(); loop_once();
@@ -843,6 +892,8 @@ static int dt_sim_fv2(void) {
   dt_go(V_CAL_SETUP, 0); dt_build_model();
 #ifdef DT_CAL_EVERYTHING
   expect("four ranges, the fourth 1 GHz to 3 GHz, then 1 MHz to 1 GHz", M.n_items == 5 && !strcmp(M.items[3].label, "1 GHz to 3 GHz") && !strcmp(M.items[4].label, "1 MHz to 1 GHz (rough)"));
+#elif defined(DT_F1)
+  expect("four ranges, the fourth 1 to 1.3 GHz", M.n_items == 4 && !strcmp(M.items[3].label, "1 to 1.3 GHz"));
 #else
   expect("four ranges, the fourth 1 to 3 GHz", M.n_items == 4 && !strcmp(M.items[3].label, "1 to 3 GHz"));
 #endif
@@ -1111,7 +1162,11 @@ static int dt_sim_fv2(void) {
   dt_go(V_ADV, A_COAXT); push(); expect_view(V_COAXT, -1);
   if (DT_CFG_FLAGS & DT_FLAG_METRES) DT_CFG_FLAGS &= ~DT_FLAG_METRES;
   // the F V2 keys are not reversed on a value (issue #187): the right key, the jog's up, raises the length
+#ifdef DT_F1
+  U.cx_len10 = 0; U.cx_lstep = 2; for (int i = 0; i < 5; i++) jog(-1); U.cx_lstep = 0;   // the F1 reverses the jog on values (#315)
+#else
   U.cx_len10 = 0; U.cx_lstep = 2; for (int i = 0; i < 5; i++) jog(1); U.cx_lstep = 0;
+#endif
   snap("fv2_coaxt_length");
   keyl("NEXT"); snap("fv2_coaxt_open");
   cab_len = 15.24; cab_vf = 0.66; cab_k = 0.173; cab_z0 = 50; cab_end = 1; keyl("MEASURE");
@@ -1126,12 +1181,19 @@ static int dt_sim_fv2(void) {
     for (int i = 0; i < M.n_items; i++)
       if (strstr(M.items[i].label, "SD") || !strcmp(M.items[i].label, "Generator chip") ||
           !strcmp(M.items[i].label, "Firmware update")) other++;
+#ifdef DT_F1
+    expect("eleven settings (DM5CQ fork), none for hardware the F lacks", M.n_items == 11 && other == 0); }
+#else
     expect("eight settings, none for hardware the F V2 lacks", M.n_items == 8 && other == 0); }
+#endif
   expect("touch calibration is the F V2's own", !strcmp(M.items[S_TOUCH].value, "3 crosses"));
+#ifndef DT_F1                                       // the original NanoVNA-F has no Screen setting
   expect("screen starts Ports on top", !strcmp(M.items[S_SCREEN].value, "Ports on top"));
+#endif
   dt_go(V_SETTINGS, S_BRIGHT); push();
   expect("brightness 70 -> 75", config._brightness == 75 && brightness_set == 75);
   push(); push(); expect("brightness 100 -> 25 wraps", config._brightness == 25); push(); push();
+#ifndef DT_F1
   dt_go(V_SETTINGS, S_SCREEN); push(); dt_build_model();
   expect("screen flipped", rotation == DT_ROT_PORTRAIT_ALT && !strcmp(M.items[S_SCREEN].value, "Flipped"));
   { q_touch_x = DT_H - 1 - (DT_KEYS_Y + 16); q_touch_y = 280; q_touch_phase = 1;
@@ -1139,10 +1201,11 @@ static int dt_sim_fv2(void) {
     expect_view(V_MENU, M_SETTINGS); }
   dt_go(V_SETTINGS, S_SCREEN); push(); dt_build_model();
   expect("screen back", rotation == DT_ROT_PORTRAIT && !strcmp(M.items[S_SCREEN].value, "Ports on top"));
+#endif
   dt_go(V_SETTINGS, 0); dt_build_model();
   snap("fv2_settings");
   dt_go(V_ABOUT, 0); dt_build_model();
-#ifdef DT_FV2_REVC
+#if defined(DT_FV2_REVC) && !defined(DT_F1)
   expect("About names the F V2 revision", strstr(M.version, "Rev.C") != NULL);
 #endif
   expect("About names the F V2 port and its version", strstr(M.version, DT_FV2_NAME) && strstr(M.version, DT_FV2_VERSION));
@@ -1167,7 +1230,11 @@ static int dt_sim_fv2(void) {
   keyl("BACK");
   snap("fv2_about");
   dt_select_band(5); dt_band = 5; dt_go(V_MENU, M_CHECK); snap("fv2_menu");
+#ifdef DT_F1
+  dm5cq_tests();
+#else
   fv2_callsign();
+#endif
   pc_mode();
 
   printf("\n%s: %d failure(s)\n", fails ? "FAILED" : "ALL PASSED", fails);

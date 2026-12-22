@@ -59,8 +59,16 @@ int main(void) {
   expect("LF alone ends a line too, and CR LF is one end, not two", !strcmp(run("version\n"), "version\r\n0.17.3\r\nch> ") && !strcmp(run("version\r\nversion\r\n"), "version\r\n0.17.3\r\nch> "));
   run("");   // (the second "version" of that pair is still to be read)
   expect("an empty line just gives the prompt", !strcmp(run("\r"), "\r\nch> "));
+#ifdef DT_F1
+  // DM5CQ fork: NanoVNA-Saver looks for "NanoVNA-F_V2" before "NanoVNA-F", so this board must not say F_V2
+  expect("original NanoVNA-F: info says NanoVNA-F, not F_V2 (NanoVNA-Saver picks its 1.5 GHz class)",
+         strstr(run("info\r"), "Board: NanoVNA-F\r\n") && !strstr(out, "F_V2") && strstr(out, "DipStick TEST") && ends_with(out, "\r\nch> "));
+  expect("original NanoVNA-F: info says Port 2 is measured, range 1.3 GHz", strstr(run("info\r"), "Port 2 (S21): measured") && strstr(out, "1.3 GHz"));
+#else
   expect("info names the board the way NanoVNA-Saver looks for it", strstr(run("info\r"), "NanoVNA-F_V2") && strstr(out, "DipStick TEST") && ends_with(out, "\r\nch> "));
-#ifdef SH_KEEP_S11_ONLY
+#endif
+#if defined(DT_F1)
+#elif defined(SH_KEEP_S11_ONLY)
   expect("Rev.C: info says Port 2 is not measured", strstr(run("info\r"), "Port 2 (S21): not measured\r\n") != NULL);
 #else
   expect("Rev.D: info says Port 2 is experimental", strstr(run("info\r"), "Port 2 (S21): experimental\r\n") != NULL);

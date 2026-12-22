@@ -139,14 +139,16 @@ def emit(fonts, cpath, hpath, scale=1.0):
 if __name__ == '__main__':
     # dtfont.py [outdir]            -> dt_fonts.c and dt_fonts.h (the H4 and the 2.8" NanoVNA-H)
     # dtfont.py [outdir] 1.5        -> dt_fonts_x15.c only (same names and header, bigger glyphs)
-    # dtfont.py [outdir] 1.5 f1     -> f1part.c: the original NanoVNA-F's bolder dt_font_body (700 14px) and
-    #                                 dt_font_small (700 13px), to put in place of those two in
+    # dtfont.py [outdir] 1.5 f1     -> f1part.c: the original NanoVNA-F's title (with /), big (run-length coded),
+    #                                 bolder dt_font_body (700 14px) and dt_font_small (700 13px), to put in place of those in
     #                                 NANOVNA_F/dt_fonts_f1_x15.c (DM5CQ fork)
     out = sys.argv[1] if len(sys.argv) > 1 else '.'
     scale = float(sys.argv[2]) if len(sys.argv) > 2 else 1.0
     if len(sys.argv) > 3 and sys.argv[3] == 'f1':
         cs = ASCII + '\x7f\x80\x81\x82\x83'
-        emit([render_font('dt_font_body', 700, 14, cs, False, scale=scale),
+        emit([render_font('dt_font_title', 700, 28, TITLE.replace('-.', '-./'), True, scale=scale),   # with "/" for DM5CQ/P
+              render_font('dt_font_big', 700, 20, ASCII + '\x7f\x80\x81\x83', True, scale=scale),       # run-length coded
+              render_font('dt_font_body', 700, 14, cs, False, scale=scale),
               render_font('dt_font_small', 700, 13, cs, False, scale=scale)], f'{out}/f1part.c', None, scale)
         sys.exit(0)
     if scale == 1.0:

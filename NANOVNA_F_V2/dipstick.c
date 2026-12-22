@@ -905,7 +905,13 @@ static int dt_charging(void) {
 // Dim after a while without a key or a touch: 1, 2, 5, 10 minutes or never; stored in config._spare
 // as steps after the default (0 = 5 minutes), so an old record means 5 minutes
 static const uint8_t dt_dim_min[5] = {5, 10, 0, 1, 2};
-static int dt_dim_minutes(void) { return dt_dim_min[config._spare % 5]; }
+static int dt_dim_minutes(void) { return dt_dim_min[(config._spare & 0x7F) % 5]; }
+#define DT_F1_BEEP_OFF (config._spare & 0x80)       // Tune beep off (bit 7 of the same byte)
+// NANOVNA_F/dm5cq_f1.c, after dt_ui.c
+int  dt_f1_call_save(const char *s);
+int  dt_f1_log_add(const char *band, uint16_t saved_seq, float swr, uint32_t f_dip);
+void dt_f1_beep(uint32_t hz, uint32_t ms);
+int  dt_f1_rfcheck(const char *rows[][2]);
 #endif
 
 // The layout is 480 x 798 real pixels on a 480 x 800 panel: centred, the edge colours carried into the one-line margins
@@ -1074,6 +1080,9 @@ void dt_ui_enter(void);
 #endif
 #include "../vna_modules/dt_analyzer.c"
 #include "../vna_modules/dt_ui.c"
+#ifdef DT_F1
+#include "../NANOVNA_F/dm5cq_f1.c"     // DM5CQ fork: call sign, measurement log, tune beep, RF check
+#endif
 #ifdef DT_S21
 // Loss / Gain (the live chart), Filter Check and Choke Check with its JIG steps
 static bool sweep_wants_s21(void) {
@@ -1103,7 +1112,22 @@ static int sh_measure(uint32_t hz, int mask, float s11[2], float s21[2]) {
       apply_cal(s11, c);
     }
   }
+#ifdef DT_F1
+  // DM5CQ fork: PORT 2 is measured here (codec IN1), with the THRU step's correction when there is one
+  if (mask & 4) {
+    cf_t t;
+    if (!rf_measure_s21(&t, sweep_nsamp, 0)) ok = 0;
+    if ((cal_status & CALSTAT_ET) && hz >= cal_frequency0 && hz <= cal_frequency1) {
+      float e[2], tt = 0;
+      cal_term(ETERM_ET, cal_pos(hz, &tt), tt, e);
+      float re = t.re * e[0] - t.im * e[1];
+      t.im = t.re * e[1] + t.im * e[0]; t.re = re;
+    }
+    s21[0] = t.re; s21[1] = t.im;
+  }
+#else
   if (mask & 4) { s21[0] = 0; s21[1] = 0; }
+#endif
   return ok;
 }
 static int  sh_ui_points(void) { return sweep_points; }
@@ -1249,8 +1273,10 @@ int main(void) {
   if (!(rf & RF_SI5351_FOUND)) text(LCD_W / 2, 492, &dt_font_body, C_BAD, C_BG, 1, "Signal source does not answer");
   delay_ms(3000);
 #endif
-#ifdef DT_F1                                // never run on a real unit: say so, for reports
-  text(LCD_W / 2, 440, &dt_font_body, C_MUTED, C_BG, 1, "Experimental build for the original NanoVNA-F");
+#ifdef DT_F1                                // DM5CQ fork: the call sign, big, and the version
+  f1_call_load();
+  if (dt_owner[0]) text(LCD_W / 2, 300, &dt_font_title, C_TEXT, C_BG, 1, dt_owner);
+  text(LCD_W / 2, 440, &dt_font_body, C_MUTED, C_BG, 1, "NanoVNA-F \x80 " DT_FV2_VERSION " \x80 TNX HamRadioDude, OE4JHW");
   { // signal levels at 10 MHz, for reports: both should be well above the noise with nothing connected
     rf_meas_t m; char b[48], *p = b;
     rf_set_freq(10000000u);
@@ -1262,7 +1288,7 @@ int main(void) {
     memcpy(p, " dB", 4);
     text(LCD_W / 2, 466, &dt_font_body, m.ok ? C_TEXT : C_BAD, C_BG, 1, m.ok ? b : "Signal check: no samples");
   }
-  delay_ms(4000);
+  delay_ms(2500);
 #elif defined(DT_DEEPVNA)                           // never run on a real unit: say what was found, for reports
   text(LCD_W / 2, 440, &dt_font_body, C_MUTED, C_BG, 1, "Experimental build for the DeepVNA 101");
   if (!(rf & RF_SI5351_FOUND)) text(LCD_W / 2, 470, &dt_font_body, C_BAD, C_BG, 1, "Signal source (Si5351) does not answer");
@@ -1376,6 +1402,7 @@ int main(void) {
         lcd_setBrightness(10);
       }
       bat_track();
+      dt_f1_tick();
     }
 #endif
     dt_ui_input();
