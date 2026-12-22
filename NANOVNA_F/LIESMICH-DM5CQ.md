@@ -57,7 +57,7 @@ PORT 2 / THRU, RF CHECK, Ton, Halten in Tune Mode, Rufzeichen, Messungen speiche
 
 **Version 5: eigenes Startbild**
 - Ein eigenes Bild (z. B. das Logo des Ortsverbands) erscheint beim Einschalten über dem Rufzeichen.
-- Austauschen am PC mit `tools/dm5cq/bootbild.html` (Deutsch und Englisch, Chrome oder Edge):
+- Austauschen am PC mit `tools/dm5cq/bootbild.html` (englisch: `bootimage.html`, Chrome oder Edge):
   Bild wählen, Breite einstellen, „Ins Gerät laden“. Löschen geht dort auch.
 - Das Bild wird auf 16 Farben gebracht und darf bis 480 × 520 Punkte und 64 KB groß sein.
   Es liegt im Flash ab 0x0804C800, getrennt von Programm, Kalibrierungen und Einstellungen.

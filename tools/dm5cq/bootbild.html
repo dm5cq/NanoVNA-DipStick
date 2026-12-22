@@ -11,6 +11,7 @@
   Übertragung mit dem Konsolenbefehl "logo" über USB (Web Serial: Chrome oder Edge). GPL v3 oder später.
   Format (NANOVNA_F/dm5cq_f1.c): 48 Byte Kopf (magic "LOGO", Größe, Breite, Höhe, FNV-1a, 16 Farben RGB565),
   dann je Lauf 2 Byte: Farbe (4 Bit) und Länge - 1 (12 Bit).
+  English version: bootimage.html
 -->
 <style>
   :root { --bg:#000; --panel:#1a1a1a; --text:#f0f0f0; --muted:#bebebe; --accent:#ffd000; --border:#444; --red:#ff4040; --green:#2ee07f; }
@@ -86,7 +87,7 @@ const T = {
         noanswer: "No answer from the unit. Is firmware V0.2-DM5CQ-5 or later installed?", old: "The unit does not know the \"logo\" command: please install firmware V0.2-DM5CQ-5 first.",
         none: "No picture chosen yet." },
 };
-let L = (navigator.language || "de").startsWith("de") ? "de" : "en";
+let L = "de";                            // German page; English: bootimage.html (the button switches too)
 const $ = id => document.getElementById(id);
 function applyLang() {
   document.documentElement.lang = L;
