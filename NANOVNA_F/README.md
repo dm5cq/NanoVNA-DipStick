@@ -1,6 +1,6 @@
 # DipStick for the original NanoVNA-F (experimental)
 
-> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V0.2-DM5CQ-3`).** DipStick's screens, plus the parts
+> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V0.2-DM5CQ-4`).** DipStick's screens, plus the parts
 > that were worked out and checked on a NanoVNA-F **HW 2.2** (Deepelec) for
 > [EasyVNA-TNG-F](https://github.com/dm5cq/NanoVNA-N_2_EaesyVVA-TNG):
 >
@@ -17,7 +17,7 @@
 > | RF CHECK (Settings): raw levels 1 MHz to 1296 MHz, IF, chip temperature, battery, USB | EasyVNA-TNG-F's check; simulator |
 > | `info` answers `Board: NanoVNA-F` (NanoVNA-Saver's 1.5 GHz class, not F_V2), scan with mask 4 measures S21 | new; shell test |
 >
-> Built with `-Os`, 151,216 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
+> Built with `-Os`, 151,400 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
 > bootloader takes (measured on HW 2.2). Settings and calibrations of earlier builds are kept.
 > The simulator runs clean for this board (`-DDT_F1 -DDT_FV2_USB`, see LIESMICH-DM5CQ.md) and for all others.
 > HW 2.3/3.x owners please report in [issue #52](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/52).

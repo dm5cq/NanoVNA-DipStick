@@ -418,6 +418,22 @@ void usb_start(void) {
 
 int usb_connected(void) { return started && configured; }
 
+#ifdef DT_F1
+/* DM5CQ: is a PC really on the other end? Nothing tells the processor that the cable was pulled (no
+   VBUS sense on this board), so "configured" stays set after it. A host sends a start-of-frame every
+   millisecond, which counts on the frame number (FNR bits 10:0): if it moved in the last 300 ms, a PC
+   is there. (EasyVNA-TNG-F did the same with the start-of-frame interrupt.) Call it often. */
+int usb_host_present(void) {
+  static uint16_t fn_last;
+  static uint32_t fn_time;
+  if (!started) return 0;
+  uint16_t fn = USB_RD(0x48) & 0x7FFu;
+  uint32_t t = USB_NOW_MS();
+  if (fn != fn_last) { fn_last = fn; fn_time = t ? t : 1; }
+  return fn_time && t - fn_time < 300u;
+}
+#endif
+
 /* For the crash screen: the port is left alone from here on (the caller has masked interrupts) */
 void usb_halt(void) { started = 0; }
 

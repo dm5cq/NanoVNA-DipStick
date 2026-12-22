@@ -137,6 +137,8 @@ int dt_f1_rfcheck(const char *rows[][2]) {
   { int mv = adc_vbat_read(); char *p = f1_rfc_txt[n];
     p = fmt_int(p, mv); memcpy(p, dt_charging() ? " mV  CHARGING" : " mV", dt_charging() ? 14 : 4);
     rows[n][0] = "Battery"; rows[n][1] = f1_rfc_txt[n]; n++; }
-  rows[n][0] = "USB"; rows[n][1] = usb_connected() ? "CONNECTED" : "-"; n++;
+  rows[n][0] = "USB";
+  rows[n][1] = !usb_host_present() ? "no cable / no PC" : usb_connected() ? "CONNECTED" : "cable in, port not set up";
+  n++;
   return n;
 }

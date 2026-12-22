@@ -358,6 +358,15 @@ int main(void) {
     expect("ten more resets, each followed by a working port", ok); }
   expect("toggles were right all the way through", tog_err == 0);
   expect("the interrupt was never left off between two packets", irq_bad == 0 && irq_enabled);
+#ifdef DT_F1
+  // DM5CQ: the cable pulled leaves "configured" set; the frame number stopping tells (usb_host_present)
+  for (int i = 0; i < 5; i++) { reg[0x48 / 4] = (uint32_t)(100 + i); usb_host_present(); }
+  expect("frames counting: a PC is there", usb_host_present());
+  sim_ms += 400;
+  expect("no frames for 400 ms: no PC (cable pulled)", !usb_host_present());
+  reg[0x48 / 4] = 200; usb_host_present();
+  expect("frames again: the PC is back", usb_host_present());
+#endif
   printf("\n%s: %d failure(s)\n", fails ? "FAILED" : "ALL PASSED", fails);
   return fails != 0;
 }

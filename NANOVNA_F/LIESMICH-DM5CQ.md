@@ -1,6 +1,6 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-3`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-4`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
@@ -44,6 +44,13 @@ Die Oberfläche ist die von DipStick.
 - **AMBER:** SWR 1,51 bis 2,50 in warmem Gelb statt Blau.
 - **Am Gerät geprüft (HW 2.2, DM5CQ):** USB wird wieder erkannt, die gespeicherten Messungen kommen
   über die PC-Seite als Bilder an.
+
+**Version 4 (Korrektur):**
+- **USB- und Lade-Anzeige:** Nach dem Abziehen des Kabels blieb „CONNECTED“ und „CHARGING“ stehen,
+  weil das Gerät nicht merkt, dass das Kabel weg ist. Jetzt zählt es die Pakete, die der PC jede
+  Millisekunde schickt: kommen 0,3 s keine, ist kein PC mehr dran. Die Lade-Anzeige erkennt das
+  Abziehen des Ladegeräts jetzt schon bei 25 mV Spannungsabfall (vorher 60 mV).
+  RF CHECK zeigt bei USB „no cable / no PC“, „cable in, port not set up“ oder „CONNECTED“.
 
 ## Aufspielen
 

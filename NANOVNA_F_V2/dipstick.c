@@ -889,16 +889,19 @@ static void bat_track(void) {
   next = t + 2000;
   int mv = adc_vbat_read();
   int old = n < 16 ? hist[0] : hist[n & 15];
+  // DM5CQ-4: a charger in lifts the cell by 60 mV or more within 30 s; taken out, the cell falls back.
+  // That fall is smaller than the rise and spread over a while (the reading is averaged), so 25 mV
+  // in 30 s already counts. Both cut the 30 s history, so one step is not seen twice.
   if (n >= 4) {
-    if (mv - old >= 60) chg_volt = 1;
-    else if (old - mv >= 60) chg_volt = 0;
+    if (mv - old >= 60 && !chg_volt) { chg_volt = 1; n = 0; }
+    else if (old - mv >= 25 && chg_volt) { chg_volt = 0; n = 0; }
   }
   hist[n & 15] = (int16_t)mv;
   if (n < 255) n++; else n = (uint8_t)(16 + ((n + 1) & 15));
 }
 static int dt_charging(void) {
 #ifdef DT_FV2_USB
-  if (usb_connected()) return 1;
+  if (usb_connected() && usb_host_present()) return 1;   // a PC on the cable: power too (DM5CQ-4: not just "was set up once")
 #endif
   return chg_volt;
 }
@@ -1355,7 +1358,7 @@ int main(void) {
     bool live = true;
     console_poll();
     if (shell_line_waiting()) { pc_command_seen(); shell_run(); dt_pc_done(now_ms()); }
-    if (dt_pc_tick(now_ms(), usb_connected())) shell_session_end();
+    if (dt_pc_tick(now_ms(), usb_connected() && usb_host_present())) shell_session_end();   // cable pulled: the screen comes back
     bool completed = (shell_paused || dt_pc_active()) ? false : sweep(true);
 #elif defined(DT_F1) || defined(DT_DEEPVNA)
     // The original NanoVNA-F and the DeepVNA 101 keep the loop their released builds ran: a sweep on
