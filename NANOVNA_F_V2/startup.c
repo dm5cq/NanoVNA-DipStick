@@ -69,12 +69,23 @@ void Default_Handler(void) { for (;;) {} }
 #endif
 #ifdef DT_F1                      /* original NanoVNA-F: SysTick reads the knob on hardware 3.2 (hw.c) */
 void SysTick_Handler(void);
+#ifdef DT_FV2_USB
+/* and the USB port's interrupt (20): polled only, Windows never finishes setting the port up,
+   because after SET_ADDRESS the device has 2 ms (found on HW 2.2 by DM5CQ, EasyVNA-TNG-F r4..r6) */
+void usb_irq_handler(void);
+#endif
 __attribute__((section(".isr_vector"), used))
 const void *const vectors[16 + 60] = {
   &_estack, (void *)Reset_Handler,
   [2 ... 14] = (void *)Default_Handler,
   [15] = (void *)SysTick_Handler,
+#ifdef DT_FV2_USB
+  [16 ... 16 + 19] = (void *)Default_Handler,
+  [16 + 20] = (void *)usb_irq_handler,
+  [16 + 21 ... 75] = (void *)Default_Handler,
+#else
   [16 ... 75] = (void *)Default_Handler,
+#endif
 };
 #elif defined(DT_FV2_USB)
 /* Rev.C and Rev.D: one interrupt is used, the USB port's (number 20; usb.c, slagathor34's Rev.D work).

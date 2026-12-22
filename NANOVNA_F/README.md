@@ -1,5 +1,24 @@
 # DipStick for the original NanoVNA-F (experimental)
 
+> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V0.2-DM5CQ-1`).** DipStick's screens, plus the parts
+> that were worked out and checked on a NanoVNA-F **HW 2.2** (Deepelec) for
+> [EasyVNA-TNG-F](https://github.com/dm5cq/NanoVNA-N_2_EaesyVVA-TNG):
+>
+> | Added | Taken from EasyVNA-TNG-F, checked there on HW 2.2 |
+> |---|---|
+> | USB console (`DT_FV2_USB`) with its interrupt (vector 20) | polled USB gave Windows "Code 10"; with the interrupt the port is set up (CFG 1, COM port) |
+> | Brightness 25/50/75/100 % and *Dim after* 1/2/5/10 min or never | PA2 / timer 2 as the stock firmware: prescaler 71, period 1999 |
+> | Charge mark: `83%+` in green | voltage rise of 60 mV within 30 s, or a USB link |
+> | Fifth gain step above 1080 MHz (23 cm), +10 dB on both channels | open port at 1296 MHz steady |
+> | SWR up to 2.0 drawn in green (was 1.5) | – |
+>
+> Built with `-Os`, 139,652 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
+> bootloader takes (measured on HW 2.2). The settings for *Dim after* use `config._spare`
+> (0 = 5 min), so a unit coming from V0.2 keeps its calibrations and settings.
+> USB and dimming are checked on HW 2.2 only; HW 2.3/3.x owners please report in
+> [issue #52](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/52).
+> All thanks to HamRadioDude (DipStick) and OE4JHW / AlpineRadioWaves (EasyVNA-TNG). German notes: `LIESMICH-DM5CQ.md`.
+
 This folder is a DipStick build for the original NanoVNA-F: the 4.3 inch unit by BH5HNU / Deepelec,
 hardware 2.2, 2.3, 3.1 and 3.2 (the DeepVNA 101). It is **not** for the NanoVNA-F V2 or V3, which
 have their own files.

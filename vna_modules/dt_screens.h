@@ -81,7 +81,11 @@ enum { DT_CHART_SWR = 0, DT_CHART_SMITH, DT_CHART_RX, DT_CHART_COUNT,
 #define DTM_OPEN       0x40
 #define DTM_VALID      0x80
 
+#ifdef DT_F1
+#define DT_LIST_MAX   13              // DM5CQ: the original NanoVNA-F lists Dim after as well
+#else
 #define DT_LIST_MAX   12
+#endif
 extern uint8_t dt_help_clipped;      // set by the last help page drawn if any of its text did not make it
 #define DT_COAX_LIST_MAX 12          // Cable Check selector: one row per coax type
 // Glyphs outside ASCII in the DipStick fonts
@@ -120,6 +124,7 @@ typedef struct {
   uint8_t help;                // a help page exists: tap the title for it
   uint8_t z75;                 // 75 ohm reference in use
   int8_t battery;              // percent, -1 unknown
+  uint8_t charging;            // DM5CQ (original NanoVNA-F): charger or USB in, shown as "+" after the percent
   // keys along the bottom (up to 5, last one is the main action); NULL = unused.
   // DT_KEY_DOWN / DT_KEY_UP draw as a triangle instead of text.
   const char *keys[5];
@@ -223,7 +228,7 @@ typedef struct {
 #endif
   // about
   const char *version;
-#if defined(DT_FV2) && !defined(DT_FV3) && !defined(DT_F1) && !defined(DT_DEEPVNA)
+#if defined(DT_FV2) && !defined(DT_FV3) && !defined(DT_DEEPVNA) && (!defined(DT_F1) || defined(DT_FV2_USB))
   // PC connected (the F V2's USB console)
   const char *pc_cmd;          // the last command from the computer
   uint16_t pc_sweeps;          // sweeps it has asked for

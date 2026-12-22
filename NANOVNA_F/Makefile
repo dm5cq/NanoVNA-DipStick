@@ -17,12 +17,16 @@ SRCS    = check.c ../NANOVNA_F_V2/hw.c ../NANOVNA_F_V2/startup.c ../NANOVNA_F_V2
 OUT     = build/NanoVNA-F_DipStick-check-$(VERSION)
 
 # The DipStick build itself (experimental, never run on a unit): make dipstick
-DS_VERSION = V0.2
-DS_DEFS  = -DDT_V2 -DDT_FV2 -DDT_SCALE2=3 -DDT_FV2_REVC -DDT_F1
+DS_VERSION = V0.2-DM5CQ-1
+# DM5CQ fork: the USB console with its interrupt (as Rev.C, S11 only, smaller queue: 64 KB RAM), brightness,
+# dimming, charge mark, 23 cm gain step and SWR under 2 in green. Built for size (-Os): the stock
+# bootloader takes at most 160 KB (163,840 bytes, measured on HW 2.2), the check below stops a bigger file.
+DS_DEFS  = -DDT_V2 -DDT_FV2 -DDT_SCALE2=3 -DDT_FV2_REVC -DDT_F1 -DDT_FV2_USB -DSH_KEEP_S11_ONLY -DTXQ=1024u
 DS_SRCS  = ../NANOVNA_F_V2/dipstick.c ../NANOVNA_F_V2/hw.c rf_f1.c si5351_f.c aic3204_f.c ../NANOVNA_F_V2/startup.c \
-           ../NANOVNA_F_V2/dt_fonts_x15.c ../vna_modules/dt_screens.c ../vna_modules/dt_gfx.c
+           ../NANOVNA_F_V2/usb.c ../NANOVNA_F_V2/dt_fonts_x15.c ../vna_modules/dt_screens.c ../vna_modules/dt_gfx.c
 DS_OUT   = build/NanoVNA-F_DipStick-$(DS_VERSION)
-DS_CFLAGS = $(filter-out $(DEFS),$(CFLAGS)) $(DS_DEFS)
+DS_CFLAGS = $(subst -O2,-Os,$(filter-out $(DEFS),$(CFLAGS))) $(DS_DEFS)
+DS_MAX   = 163840
 
 # The hardware probe (weak pulls on the unused pins, shows what holds or moves them, and the battery pin): make probe
 PR_VERSION = 3
@@ -57,6 +61,7 @@ $(DS_OUT).elf: $(DS_SRCS) f_shim.h si5351_f.h ../NANOVNA_F_V2/hw.h ../NANOVNA_F_
 $(DS_OUT).bin: $(DS_OUT).elf
 	$(OBJCOPY) -O binary $< $@
 	$(SIZE) $<
+	@s=$$(stat -c %s $@); if [ $$s -gt $(DS_MAX) ]; then echo "TOO BIG: $$s > $(DS_MAX) bytes (bootloader limit)"; rm -f $@; exit 1; fi; echo "size $$s of $(DS_MAX) bytes"
 $(OUT).elf: $(SRCS) ../NANOVNA_F_V2/hw.h link.ld
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(SRCS)

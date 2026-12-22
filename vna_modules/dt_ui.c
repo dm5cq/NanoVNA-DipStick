@@ -106,7 +106,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V0.2"
+#define DT_FV2_VERSION "V0.2-DM5CQ-1"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, green SWR
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -139,6 +139,10 @@ static void dt_fv2_set_lcd(const uint8_t id[3]) {
 // DeepVNA 101: like the F V2 (no SD card, no H4 generator chip, its own U-disk bootloader), but
 // with a dimmable backlight and a screen that can be turned over. Entries past S_COUNT are never listed.
 enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_ABOUT, S_COUNT, S_GEN = S_COUNT, S_BACKUP, S_RESTORE, S_DFU };
+#elif defined(DT_F1)
+// The original NanoVNA-F (DM5CQ fork): like the F V3, but with brightness and dimming (PA2 / timer 2,
+// checked on HW 2.2). Entries past S_COUNT are never listed; DT_LIST_MAX is 13 for this board.
+enum { S_THEME, S_BRIGHT, S_DIM, S_JOG, S_TOUCH, S_REF, S_ITU, S_ABOUT, S_COUNT, S_SCREEN = S_COUNT, S_GEN, S_BACKUP, S_RESTORE, S_DFU };
 #elif defined(DT_FV2_DIMMER)
 // NanoVNA-F V2: no SD card, no H4 generator chip, firmware goes in through its own
 // U-disk bootloader. Entries past S_COUNT are never listed (their code stays as is);
@@ -422,7 +426,7 @@ static void dt_tune_leave(void);
 static int dt_sd_restore(uint8_t mark);
 static float dt_cx_len_m(void);
 static bool dt_cx_vf_ok(void);
-#if defined(DT_FV2) && !defined(DT_FV3) && !defined(DT_F1) && !defined(DT_DEEPVNA)   // the boards with the USB console
+#if defined(DT_FV2) && !defined(DT_FV3) && !defined(DT_DEEPVNA) && (!defined(DT_F1) || defined(DT_FV2_USB))   // the boards with the USB console (and the original F, DM5CQ)
 #define DT_PC_MODE
 // PC CONNECTED (the F V2's USB console): a command from the computer takes the screen, and DipStick's own
 // sweeping stops (dipstick.c). Keys and touch do nothing meanwhile: the computer ends it. 3 s after its
@@ -837,6 +841,9 @@ static void dt_build_model(void) {
   memset(&M, 0, sizeof M);
   M.theme = DT_THEME_IDX;
   M.battery = dt_battery_pct();
+#ifdef DT_F1
+  M.charging = (uint8_t)dt_charging();
+#endif
   M.cal = -1;
   M.sel = U.sel;
   M.z75 = (DT_CFG_FLAGS & DT_FLAG_Z75) != 0;
@@ -1160,6 +1167,12 @@ static void dt_build_model(void) {
       M.items[S_GEN].label = "Generator chip";      M.items[S_GEN].value = gen[config._band_mode < 3 ? config._band_mode : 0]; }
     M.items[S_DFU].label = "Firmware update";       M.items[S_DFU].value = U.dfu_armed ? "press again" : "DFU mode";
     M.items[S_DFU].value_warn = U.dfu_armed;
+#ifdef DT_F1
+    { static char dim[8];
+      int m = dt_dim_minutes();
+      if (m) { char *e = dt_fmt_uint(dim, m); memcpy(e, " min", 5); } else memcpy(dim, "Never", 6);
+      M.items[S_DIM].label = "Dim after";           M.items[S_DIM].value = dim; }
+#endif
     M.items[S_ABOUT].label = "About";
     M.n_items = S_COUNT;
     M.note = U.sel == S_BACKUP || U.sel == S_RESTORE
@@ -1168,6 +1181,9 @@ static void dt_build_model(void) {
            : U.sel == S_DFU ? "Press twice: the screen goes dark, ready for a new firmware over USB. Switch off and on to cancel."
            : U.sel == S_REF ? "75 " OHM " for TV coax and 75 " OHM " antennas. Calibrate with the usual 50 " OHM " LOAD."
            : U.sel == S_ITU ? "IARU Region 1 Europe/Africa, 2 Americas, 3 Asia-Pacific. Sets Antenna Check MODE targets and band edges."
+#ifdef DT_F1
+           : U.sel == S_DIM ? "The screen dims after this long without a key or touch. The first press only wakes it."
+#endif
            : U.sel == S_TOUCH ? "Use the stylus or a fingernail, not a fingertip. A fingertip gives a rough calibration, and taps then land a little off."
 #if defined(DT_DEEPVNA)
            : U.sel == S_SCREEN ? "Pick Flipped if the picture is upside down with the ports on top. Touch and the knob follow."
@@ -3197,6 +3213,9 @@ static void dt_select(void) {
                      lcd_setBrightness(config._brightness);
 #endif
                      break;
+#ifdef DT_F1
+      case S_DIM:    config._spare = (uint8_t)((config._spare + 1) % 5); break;   // 5, 10, never, 1, 2 min
+#endif
       case S_SCREEN: DT_CFG_FLAGS ^= DT_FLAG_ROT_ALT; dt_apply_rotation(); break;
       case S_JOG:    DT_CFG_FLAGS ^= DT_FLAG_JOG_REV; break;
       case S_TOUCH:  dt_touch_calibrate(); break;

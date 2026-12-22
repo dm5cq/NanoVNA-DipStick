@@ -156,7 +156,19 @@ static struct { uint8_t _reserved; float _cal_data[5][SWEEP_POINTS_MAX][2]; } cu
 static int import_calls;
 static int dt_import_old_cal(void) { import_calls++; return 0; }
 
+#ifdef DT_F1
+// the original NanoVNA-F (DM5CQ fork): _spare holds Dim after
+static struct { uint8_t _reserved[4]; uint8_t _brightness; uint8_t _band_mode; uint8_t _spare; } config = {{0}, 70, 0, 0};
+static const uint8_t dt_dim_min[5] = {5, 10, 0, 1, 2};
+static int dt_dim_minutes(void) { return dt_dim_min[config._spare % 5]; }
+#ifndef SIM_CHARGING
+#define SIM_CHARGING 0
+#endif
+static int sim_charging = SIM_CHARGING;   // -DSIM_CHARGING=1: screenshots with the charge mark
+static int dt_charging(void) { return sim_charging; }
+#else
 static struct { uint8_t _reserved[4]; uint8_t _brightness; uint8_t _band_mode; } config = {{0}, 70, 0};
+#endif
 static int band_mode_set = -1;
 static void si5351_set_band_mode(uint16_t t) { band_mode_set = t; }
 static properties_t slots[SAVEAREA_MAX]; static bool slot_used[SAVEAREA_MAX];

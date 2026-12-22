@@ -38,7 +38,10 @@
 #define USB_APB1RSTR   REG(0x40021010)
 #define USB_WAIT_MS(n) delay_ms(n)
 #define USB_NOW_MS()   now_ms()
-#ifdef DT_FV2_REVC                  /* Rev.C, GD32F103VET6 (chrismyers2000): */
+#if defined(DT_F1)                  /* original NanoVNA-F (DM5CQ, HW 2.2): 12.288 MHz x 6; the port gets
+                                       73.728 / 1.5 = 49.152 MHz, exactly as the stock firmware runs it */
+#define USB_ON_CRYSTAL (cpu_hz == 73728000u)
+#elif defined(DT_FV2_REVC)          /* Rev.C, GD32F103VET6 (chrismyers2000): */
 #define USB_ON_CRYSTAL (cpu_hz == 72000000u)
 #else
 #define USB_ON_CRYSTAL (cpu_hz == 168000000u)

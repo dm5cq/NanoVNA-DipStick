@@ -1027,3 +1027,36 @@ char *fmt_hex(char *b, uint32_t v, int digits) {
   b[digits] = 0;
   return b + digits;
 }
+
+#if defined(DT_F1)
+/* Backlight of the original NanoVNA-F: PA2, timer 2 channel 3, as the stock firmware (MX_TIM2_Init:
+   prescaler 71, period 1999, PWM mode 1, active high). From EasyVNA-TNG-F, where brightness steps and
+   dimming were checked on HW 2.2 (DM5CQ). */
+#define RCC_APB1ENR_F1BL REG(0x4002101C)
+#define TIM2F_CR1   REG(0x40000000)
+#define TIM2F_EGR   REG(0x40000014)
+#define TIM2F_CCMR2 REG(0x4000001C)
+#define TIM2F_CCER  REG(0x40000020)
+#define TIM2F_PSC   REG(0x40000028)
+#define TIM2F_ARR   REG(0x4000002C)
+#define TIM2F_CCR3  REG(0x4000003C)
+void backlight_set(int pct) {
+  static int on;
+  if (pct < 5) pct = 5;
+  if (pct > 100) pct = 100;
+  if (!on) {
+    RCC_APB1ENR_F1BL |= 1u << 0;
+    TIM2F_CR1 = 0;
+    TIM2F_PSC = 71;
+    TIM2F_ARR = 1999;
+    TIM2F_CCMR2 = (6u << 4) | (1u << 3);
+    TIM2F_CCER = 1u << 8;
+    TIM2F_CCR3 = (uint32_t)pct * 20;
+    TIM2F_EGR = 1;
+    TIM2F_CR1 = 1;
+    pin_mode(GPIOA, 2, 0xA);                         /* alternate function, push-pull, 2 MHz */
+    on = 1;
+  }
+  TIM2F_CCR3 = (uint32_t)pct * 20;
+}
+#endif

@@ -110,6 +110,7 @@ void encoder_init(void);         /* rotary encoder on PC7 / PC9 (interrupt), pus
 #endif
 void bat_init(void);
 #ifdef DT_F1
+void backlight_set(int pct);     /* DM5CQ: PA2 / timer 2, 5..100 % (as the stock firmware) */
 extern uint16_t bat_sw_mv[2];   /* original NanoVNA-F: the battery pin in mV with PA15 low, and with PA15 high */
 int  hw_f1_is_32(void);         /* original NanoVNA-F: 1 on hardware 3.2 */
 #endif

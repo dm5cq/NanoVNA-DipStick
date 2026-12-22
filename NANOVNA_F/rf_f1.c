@@ -193,11 +193,13 @@ void rf_set_freq(uint32_t f) {
   if (f < 50000u) f = 50000u;
   if (f > 1350000000u) f = 1350000000u;
   if (f == cur_freq) return;
-  int band = f > BASE_MAX * 3u ? 3 : f > BASE_MAX * 2u ? 2 : f > BASE_MAX ? 1 : 0;
+  /* DM5CQ: a fifth step above 1080 MHz (the 23 cm band), +10 dB on both channels, so the ratio stays
+     the same. From EasyVNA-TNG-F, checked on HW 2.2: open port at 1296 MHz 1066 counts, as steady as below. */
+  int band = f > BASE_MAX * 4u ? 4 : f > BASE_MAX * 3u ? 3 : f > BASE_MAX * 2u ? 2 : f > BASE_MAX ? 1 : 0;
   si5351_set_frequency_with_offset_expand((int)f, IF_HZ,
       f <= BASE_MAX ? SI5351_CLK_DRIVE_STRENGTH_2MA : SI5351_CLK_DRIVE_STRENGTH_8MA);
   if (band != gain_band) {
-    static const uint8_t lg[4] = {0, 40, 48, 68}, rg[4] = {10, 47, 55, 75};
+    static const uint8_t lg[5] = {0, 40, 48, 68, 88}, rg[5] = {10, 47, 55, 75, 95};
     tlv320aic3204_set_gain(lg[band], rg[band]);         /* waits 40 ms itself when the gain changes */
     gain_band = (int8_t)band;
   }

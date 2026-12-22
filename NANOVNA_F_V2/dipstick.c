@@ -62,8 +62,8 @@ typedef uint32_t systime_t;
 #define MS2ST(ms) ((systime_t)(ms))
 #define __DT_ANALYZER__
 #define __DT_UI__
-#if !defined(DT_FV3) && !defined(DT_F1) && !defined(DT_DEEPVNA)
-#define __LCD_BRIGHTNESS__        // F V2 Rev.C and Rev.D only, so far (#166)
+#if (!defined(DT_FV3) && !defined(DT_F1) && !defined(DT_DEEPVNA)) || defined(DT_F1)
+#define __LCD_BRIGHTNESS__        // F V2 Rev.C and Rev.D (#166); the original NanoVNA-F (DM5CQ, PA2 / timer 2)
 #endif
 #define VNA_MODE(x) 0
 #define DT_LOG(...) do {} while (0)
@@ -822,6 +822,10 @@ static void lcd_setBrightness(int b) { backlight_set(b); }
 static void lcd_set_rotation(uint8_t r) { lcd_set_orient(r == 1); }
 static void lcd_set_flip(bool f) { (void)f; }
 static void lcd_setBrightness(int b) { lcd_brightness(b); }
+#elif defined(DT_F1)
+static void lcd_set_rotation(uint8_t r) { (void)r; }
+static void lcd_set_flip(bool f) { (void)f; }
+static void lcd_setBrightness(int b) { backlight_set(b); }   // DM5CQ: checked on HW 2.2
 #else
 static void lcd_set_rotation(uint8_t r) { (void)r; }
 static void lcd_set_flip(bool f) { (void)f; }
@@ -872,6 +876,37 @@ static int adc_vbat_read(void) {
 #endif
   return mv;
 }
+
+#ifdef DT_F1
+// DM5CQ (from EasyVNA-TNG-F, checked on HW 2.2): is the cell being charged? The IP5306 charger tells
+// the processor nothing (schematic rev 2), so a rise of 60 mV or more of the smoothed cell voltage
+// within 30 s means a charger went in, a fall as large that it came out. A USB link always means power.
+static uint8_t chg_volt;
+static void bat_track(void) {
+  static uint32_t next; static int16_t hist[16]; static uint8_t n;
+  uint32_t t = now_ms();
+  if ((int32_t)(t - next) < 0) return;
+  next = t + 2000;
+  int mv = adc_vbat_read();
+  int old = n < 16 ? hist[0] : hist[n & 15];
+  if (n >= 4) {
+    if (mv - old >= 60) chg_volt = 1;
+    else if (old - mv >= 60) chg_volt = 0;
+  }
+  hist[n & 15] = (int16_t)mv;
+  if (n < 255) n++; else n = (uint8_t)(16 + ((n + 1) & 15));
+}
+static int dt_charging(void) {
+#ifdef DT_FV2_USB
+  if (usb_connected()) return 1;
+#endif
+  return chg_volt;
+}
+// Dim after a while without a key or a touch: 1, 2, 5, 10 minutes or never; stored in config._spare
+// as steps after the default (0 = 5 minutes), so an old record means 5 minutes
+static const uint8_t dt_dim_min[5] = {5, 10, 0, 1, 2};
+static int dt_dim_minutes(void) { return dt_dim_min[config._spare % 5]; }
+#endif
 
 // The layout is 480 x 798 real pixels on a 480 x 800 panel: centred, the edge colours carried into the one-line margins
 #define UI_Y0 ((LCD_H - DT_DH) / 2)
@@ -1075,7 +1110,7 @@ static int  sh_ui_points(void) { return sweep_points; }
 static uint32_t sh_ui_freq(int i) { return getFrequency(i); }
 static void sh_ui_data(int ch, int i, float v[2]) { v[0] = measured[ch][i][0]; v[1] = measured[ch][i][1]; }
 #ifdef DT_F1
-static int  sh_vbat_mv(void) { return bat_pin_mv() * 2; }   // PC0 sees half the battery
+static int  sh_vbat_mv(void) { return adc_vbat_read(); }   // DM5CQ: as the gauge, both dividers (HW 2.2 and 3.x)
 #else
 static int  sh_vbat_mv(void) { return bat_pin_mv() * 2 + DT_FV2_BAT_DROP_MV; }   // as adc_vbat_read()
 #endif
@@ -1261,7 +1296,11 @@ int main(void) {
     for (int n = 0; n < 1000 && (buttons() & BTN_LEFT); n++) delay_ms(10);
     delay_ms(1500);
   }
-#if !defined(DT_FV3) && !defined(DT_F1) && !defined(DT_DEEPVNA)
+#ifdef DT_F1
+  // DM5CQ: older records never set a brightness here; 75 % is the stock firmware's own level
+  if (config._brightness < 25 || config._brightness > 100) config._brightness = 75;
+#endif
+#if !defined(DT_FV3) && !defined(DT_DEEPVNA)
   lcd_setBrightness(config._brightness);
 #endif
 #endif
@@ -1284,7 +1323,15 @@ int main(void) {
   last_button_down_ticks = now_ms();
   for (;;) {
     wdt_feed();
-#if defined(DT_F1) || defined(DT_DEEPVNA)
+#if defined(DT_F1) && defined(DT_FV2_USB)
+    // The original NanoVNA-F with the USB console (DM5CQ): a sweep on every pass, as its released
+    // builds ran, but a command from the PC runs first and takes the screen (PC CONNECTED)
+    bool live = true;
+    console_poll();
+    if (shell_line_waiting()) { pc_command_seen(); shell_run(); dt_pc_done(now_ms()); }
+    if (dt_pc_tick(now_ms(), usb_connected())) shell_session_end();
+    bool completed = (shell_paused || dt_pc_active()) ? false : sweep(true);
+#elif defined(DT_F1) || defined(DT_DEEPVNA)
     // The original NanoVNA-F and the DeepVNA 101 keep the loop their released builds ran: a sweep on
     // every pass. (Rev.C, Rev.D and the V3 sweep only while a screen that shows one is open.)
     bool live = true;
@@ -1303,6 +1350,34 @@ int main(void) {
     if (completed) dt_sweep_fresh = true;  // before dt_ui_input(), which may change what is swept
     if (!live) chThdSleepMilliseconds(10);
     input_poll();
+#ifdef DT_F1
+    { // DM5CQ: dim after a while without input; the first key or touch only wakes the screen
+      static uint32_t last_input; static bool dimmed, swallow;
+      uint32_t t = now_ms();
+      bool act = (operation_requested & (OP_LEVER | OP_TOUCH)) != 0;
+      if (!last_input) last_input = t;
+      if (swallow) {                        // the waking touch: ignored until the finger is lifted
+        int rx, ry;
+        if (!touch_raw(&rx, &ry)) swallow = false;
+        operation_requested &= (uint8_t)~OP_TOUCH;
+        act = false;
+      }
+      if (act) {
+        last_input = t;
+        if (dimmed) {
+          dimmed = false;
+          lcd_setBrightness(config._brightness);
+          if (operation_requested & OP_TOUCH) swallow = true;
+          last_button = (uint16_t)get_buttons();   // the waking key press is not a press
+          operation_requested &= (uint8_t)~(OP_LEVER | OP_TOUCH);
+        }
+      } else if (!dimmed && dt_dim_minutes() && t - last_input > (uint32_t)dt_dim_minutes() * 60000u) {
+        dimmed = true;
+        lcd_setBrightness(10);
+      }
+      bat_track();
+    }
+#endif
     dt_ui_input();
     operation_requested = OP_NONE;
 #ifdef DT_DEEPVNA
