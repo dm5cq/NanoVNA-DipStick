@@ -853,7 +853,7 @@ static void dt_build_model(void) {
     M.screen = DT_SCR_HELP; M.title = "HELP";
     M.note = dt_help_text(U.help_from);
     M.help = 0;
-#if DT_SMALL
+#if DT_HELP_PAGED
     {                                              // 2.8": the text comes in pages, MORE turns them
       static char t[] = "HELP 1/1";
       int n = dt_help_pages(M.note);
@@ -3312,7 +3312,7 @@ static void dt_move(int dir) {
     U.dirty = true;
     return;
   }
-#if DT_SMALL
+#if DT_HELP_PAGED
   if (U.view == V_HELP) {                          // 2.8": jog turns the help pages
     int p = U.sel + dir, n = dt_help_pages(dt_help_text(U.help_from));
     if (p >= 0 && p < n) { U.sel = (uint8_t)p; U.dirty = true; }
@@ -3512,7 +3512,7 @@ static void dt_key(int k) {
     break;
   case V_HELP:
     if (k == 0) dt_back();
-#if DT_SMALL
+#if DT_HELP_PAGED
     if (k == 1) { U.sel = (uint8_t)((U.sel + 1) % dt_help_pages(dt_help_text(U.help_from))); U.dirty = true; }   // MORE, round to the first
 #endif
     break;

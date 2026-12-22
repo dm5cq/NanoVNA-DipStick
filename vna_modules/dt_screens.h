@@ -48,7 +48,11 @@ typedef struct {
              on_accent, good, warn, trace_color, band_fill, two_line;
 } dt_theme_t;
 
+#ifdef DT_F1
+#define DT_THEME_COUNT 7              // DM5CQ: + HIGH CONTRAST and AMBER NIGHT (from EasyVNA-TNG-F)
+#else
 #define DT_THEME_COUNT 5
+#endif
 extern const dt_theme_t dt_themes[DT_THEME_COUNT];
 
 enum {
@@ -251,7 +255,13 @@ void dt_screen_build(const dt_model_t *m);
 // DT_SMALL: the 2.8" V2_2 panel (240 x 320 portrait). Same pixel pitch as the
 // 4" panels (~143 PPI), so type keeps its size and the layout loses rows instead.
 #define DT_SMALL      (DT_H < 400)
-#if DT_SMALL
+// Help in pages, MORE turns them: the 2.8" units, and the original NanoVNA-F with its bigger text (DM5CQ)
+#if DT_SMALL || defined(DT_F1)
+#define DT_HELP_PAGED 1
+#else
+#define DT_HELP_PAGED 0
+#endif
+#if DT_HELP_PAGED
 int dt_help_pages(const char *note);   // pages the help text takes (the help screen draws page m->sel)
 #endif
 #define DT_STATUS_H   22

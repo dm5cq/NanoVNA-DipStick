@@ -593,7 +593,7 @@ static void help_pages(void) {
   for (unsigned i = 0; i < sizeof hv / sizeof hv[0]; i++) {
     U.help_from = hv[i]; U.view = V_HELP; U.sel = 0; dt_render();
     char n[48]; snprintf(n, sizeof n, "help_%d", hv[i]); shot(n);
-#ifdef DT_V2_28
+#if defined(DT_V2_28) || defined(DT_F1)   // help in pages (DT_F1: DM5CQ, bigger text)
     // 2.8": the text comes in pages; every page whole, none run under the keys
     int ok = !dt_gfx_overflow() && !dt_help_clipped, pages = dt_help_pages(dt_help_text(hv[i]));
     for (int p = 1; p < pages; p++) {

@@ -23,7 +23,7 @@ DS_VERSION = V0.2-DM5CQ-1
 # bootloader takes at most 160 KB (163,840 bytes, measured on HW 2.2), the check below stops a bigger file.
 DS_DEFS  = -DDT_V2 -DDT_FV2 -DDT_SCALE2=3 -DDT_FV2_REVC -DDT_F1 -DDT_FV2_USB -DSH_KEEP_S11_ONLY -DTXQ=1024u
 DS_SRCS  = ../NANOVNA_F_V2/dipstick.c ../NANOVNA_F_V2/hw.c rf_f1.c si5351_f.c aic3204_f.c ../NANOVNA_F_V2/startup.c \
-           ../NANOVNA_F_V2/usb.c ../NANOVNA_F_V2/dt_fonts_x15.c ../vna_modules/dt_screens.c ../vna_modules/dt_gfx.c
+           ../NANOVNA_F_V2/usb.c dt_fonts_f1_x15.c ../vna_modules/dt_screens.c ../vna_modules/dt_gfx.c
 DS_OUT   = build/NanoVNA-F_DipStick-$(DS_VERSION)
 DS_CFLAGS = $(subst -O2,-Os,$(filter-out $(DEFS),$(CFLAGS))) $(DS_DEFS)
 DS_MAX   = 163840
