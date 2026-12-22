@@ -18,6 +18,13 @@
  * The Si5351 tuning plan and the codec set-up are the maker's own files (si5351_f.c, aic3204_f.c).
  * One reading is the maker's method too: the two channels are multiplied by a 5 kHz sine and
  * cosine over whole milliseconds, and the reflection is divided by the reference.
+ *
+ * DM5CQ fork: this file is EasyVNA-TNG-F's, checked there on a NanoVNA-F HW 2.2 (THRU 0 dB, RF CHECK),
+ * plus rf_measure_s11_s21() for DipStick's PORT 2 screens. The USB port answers by its own interrupt here.
+ *
+ * EasyVNA-TNG-F additions (marked): transmission (S21) through the codec's IN1 input, which is the
+ * maker's own S21 path (tlv320aic3204_select_in1, appvna.c sweep()); the receiver check rf_diag();
+ * the processor's temperature sensor on ADC1; sample counts rounded to whole milliseconds.
  */
 #include <math.h>
 #include "f_shim.h"
@@ -114,8 +121,15 @@ static const int16_t sincos_tbl[48][2] = {
 };
 
 /* Add up n frames (a multiple of 48) of both channels against the table. re = cos sum, im = sin sum. */
+static uint32_t whole_ms(uint32_t n) {           /* EasyVNA-TNG-F: whole 48-frame blocks, 1 to 20 ms */
+  n = (n + BLOCK - 1) / BLOCK * BLOCK;
+  if (n < BLOCK) n = BLOCK;
+  if (n > NFR) n = NFR;
+  return n;
+}
 static void i2s_acc(uint32_t n, cf_t *ref, cf_t *dut, int *lo, int *hi) {
   int64_t rs = 0, rc = 0, ss = 0, sc = 0;
+  n = whole_ms(n);
   int mn = 32767, mx = -32768;
   uint32_t ph = 0;
   if (i2s_avail() > 2 * BLOCK) rd = i2s_wr();   /* nothing was read for a while: start from now, not from stale frames */
@@ -168,6 +182,37 @@ static int i2s_start(void) {
 static uint32_t cur_freq;
 static int8_t gain_band = -1;
 
+/* EasyVNA-TNG-F: which codec input the right channel hears (3 = reflection bridge, 1 = port 2), and the
+   codec gains. The maker's gain steps (left = reference, right = test signal) by harmonic band; for
+   port 2 the TNG gain setting 0..3 adds 0, 6, 12 or 18 dB on the right channel only. The codec's
+   own set_gain() writes only on a change and then waits 40 ms. */
+static int8_t cur_in = 3;
+static int8_t cur_extra = -1;
+#define IN_SETTLE 240u            /* 5 ms after switching the input: the maker's sweep waits 5 blocks */
+static void apply_gain(int extra_db) {
+  /* EasyVNA-TNG-F r3: a fifth step above 4 x BASE_MAX (23 cm). Measured on HW 2.2 (DM5CQ, RF CHECK):
+     at 1296 MHz the reference was 8,868 and an open port 326 of 65,535 with the 810 MHz gains, so
+     both channels get 10 dB more there (ratio unchanged, so calibrations stay valid). */
+  static const uint8_t lg[5] = {0, 40, 48, 68, 88}, rg[5] = {10, 47, 55, 75, 95};
+  int b = gain_band < 0 ? 0 : gain_band;
+  int r = rg[b] + 2 * extra_db;   /* the codec counts in 0.5 dB */
+  if (r > 95) r = 95;
+  tlv320aic3204_set_gain(lg[b], r);
+  cur_extra = (int8_t)extra_db;
+}
+/* returns 1 if anything changed, so the caller lets the codec settle */
+static int select_input(int in, int extra_db) {
+  int changed = 0;
+  if (in != cur_in) {
+    if (in == 1) tlv320aic3204_select_in1(); else tlv320aic3204_select_in3();
+    cur_in = (int8_t)in;
+    changed = 1;
+  }
+  if (extra_db != cur_extra) { apply_gain(extra_db); changed = 1; }
+  if (changed) { dead = 0; rd = i2s_wr(); i2s_skip(IN_SETTLE); }
+  return changed;
+}
+
 int rf_init(void) {
   int flags = 0;
   PIN_HI(GPIOB, SCL); PIN_HI(GPIOB, SDA);
@@ -184,7 +229,7 @@ int rf_init(void) {
   tlv320aic3204_select_in3();                   /* right channel = reflection */
   if (i2s_start()) flags |= RF_ADC_RUNNING;
   rd = i2s_wr();
-  cur_freq = 0; gain_band = -1;
+  cur_freq = 0; gain_band = -1; cur_in = 3; cur_extra = -1;
   return flags;
 }
 
@@ -193,15 +238,12 @@ void rf_set_freq(uint32_t f) {
   if (f < 50000u) f = 50000u;
   if (f > 1350000000u) f = 1350000000u;
   if (f == cur_freq) return;
-  /* DM5CQ: a fifth step above 1080 MHz (the 23 cm band), +10 dB on both channels, so the ratio stays
-     the same. From EasyVNA-TNG-F, checked on HW 2.2: open port at 1296 MHz 1066 counts, as steady as below. */
   int band = f > BASE_MAX * 4u ? 4 : f > BASE_MAX * 3u ? 3 : f > BASE_MAX * 2u ? 2 : f > BASE_MAX ? 1 : 0;
   si5351_set_frequency_with_offset_expand((int)f, IF_HZ,
       f <= BASE_MAX ? SI5351_CLK_DRIVE_STRENGTH_2MA : SI5351_CLK_DRIVE_STRENGTH_8MA);
   if (band != gain_band) {
-    static const uint8_t lg[5] = {0, 40, 48, 68, 88}, rg[5] = {10, 47, 55, 75, 95};
-    tlv320aic3204_set_gain(lg[band], rg[band]);         /* waits 40 ms itself when the gain changes */
     gain_band = (int8_t)band;
+    apply_gain(cur_extra < 0 ? 0 : cur_extra);          /* waits 40 ms itself when the gain changes */
   }
   cur_freq = f;
   rd = i2s_wr();                                /* start counting the settling time from here */
@@ -211,6 +253,7 @@ void rf_set_freq(uint32_t f) {
 
 /* Both channels are sampled together, so one pass gives the reference and the test port. */
 void rf_measure(rf_meas_t *m, uint32_t n) {
+  select_input(3, 0);
   dead = 0;
   i2s_acc(n, &m->ref, &m->dut, &m->lo, &m->hi);
   m->aux = m->ref;
@@ -219,6 +262,7 @@ void rf_measure(rf_meas_t *m, uint32_t n) {
 
 int rf_measure_s11(cf_t *g, uint32_t n) {
   cf_t ref, dut;
+  select_input(3, 0);
   dead = 0;
   i2s_acc(n, &ref, &dut, 0, 0);
   float d = ref.re * ref.re + ref.im * ref.im;
@@ -229,8 +273,103 @@ int rf_measure_s11(cf_t *g, uint32_t n) {
 }
 
 float rf_level_db(const cf_t *z, uint32_t n) {
+  n = whole_ms(n);                               /* EasyVNA-TNG-F: the count i2s_acc() really used */
   float mag = sqrtf(z->re * z->re + z->im * z->im);
   float pk = 2.0f * mag / ((float)n * 32767.0f);         /* peak, in codec counts */
   if (pk < 0.01f) pk = 0.01f;
   return 20.0f * log10f(pk / 32768.0f);
+}
+
+/* ---------------- EasyVNA-TNG-F additions ---------------- */
+
+/* Transmission, port 1 -> port 2: the right channel listens to IN1 (the maker's S21 path), the left
+   channel is still the reference, so both come from the same frames. */
+int rf_measure_s21_raw(cf_t *ref, cf_t *p2, uint32_t n, int gain) {
+  if (gain < 0) gain = 0;
+  if (gain > 3) gain = 3;
+  select_input(1, 6 * gain);
+  dead = 0;
+  i2s_acc(n, ref, p2, 0, 0);
+  return !dead;
+}
+int rf_measure_s21(cf_t *g, uint32_t n, int gain) {
+  cf_t ref, p2;
+  if (!rf_measure_s21_raw(&ref, &p2, n, gain)) { g->re = g->im = 0; return 0; }
+  float d = ref.re * ref.re + ref.im * ref.im;
+  if (d <= 0) { g->re = g->im = 0; return 0; }
+  g->re = (p2.re * ref.re + p2.im * ref.im) / d;
+  g->im = (p2.im * ref.re - p2.re * ref.im) / d;
+  return 1;
+}
+
+/* Receiver check: raw sample ranges of both channels, and how far the 5 kHz IF is off the codec's
+   clock, from the phase turn of the reference between two readings a known time apart. */
+int rf_diag(uint32_t n, rf_diag_t *d) {
+  cf_t r1, p1, r2, p2;
+  int lo, hi;
+  n = whole_ms(n);
+  select_input(3, 0);
+  dead = 0;
+  rd = i2s_wr();
+  i2s_acc(n, &r1, &p1, &lo, &hi);
+  i2s_acc(n, &r2, &p2, 0, 0);                    /* follows the first directly: n frames later */
+  /* the port's range from a third, short reading with the minimum and maximum of the right channel */
+  int plo = 32767, phi = -32768;
+  if (!dead && i2s_wait(BLOCK)) {
+    for (uint32_t i = 0; i < BLOCK; i++) {
+      int x = (int16_t)ring[((rd + i) % NFR) * 2 + 1];
+      if (x < plo) plo = x;
+      if (x > phi) phi = x;
+    }
+    rd = (rd + BLOCK) % NFR;
+  }
+  d->ref_pp = hi - lo;
+  d->dut_pp = phi > plo ? phi - plo : 0;
+  float a = atan2f(r1.re * r2.im - r1.im * r2.re, r1.re * r2.re + r1.im * r2.im);   /* arg(r2 / r1) */
+  d->if_hz = a / 6.2831853f / ((float)n / (float)FS);
+  return !dead;
+}
+
+/* Processor temperature sensor (ADC1 channel 16; the battery uses ADC2), in mV. */
+#define RCC_APB2ENR_F REG(0x40021018)
+#define ADC1_SR    REG(0x40012400)
+#define ADC1_CR2   REG(0x40012408)
+#define ADC1_SMPR1 REG(0x4001240C)
+#define ADC1_JSQR  REG(0x40012438)
+#define ADC1_JDR1  REG(0x4001243C)
+int rf_chip_temp_mv(void) {
+  static int ready;
+  if (!ready) {
+    RCC_APB2ENR_F |= 1u << 9;                       /* ADC1 clock */
+    ADC1_CR2 = 1;                                   /* on */
+    delay_ms(1);
+    ADC1_CR2 |= 1u << 3;                            /* reset calibration */
+    for (int i = 0; i < 200000 && (ADC1_CR2 & (1u << 3)); i++) {}
+    ADC1_CR2 |= 1u << 2;                            /* calibrate */
+    for (int i = 0; i < 200000 && (ADC1_CR2 & (1u << 2)); i++) {}
+    ADC1_SMPR1 |= 7u << 18;                         /* channel 16: longest sample time */
+    ADC1_JSQR = 16u << 15;                          /* one injected conversion: channel 16 */
+    ADC1_CR2 |= (1u << 23) | (7u << 12) | (1u << 15);   /* sensor on, injected start by software */
+    delay_ms(2);
+    ready = 1;
+  }
+  uint32_t sum = 0;
+  for (int k = 0; k < 16; k++) {
+    ADC1_SR &= ~(1u << 2);
+    ADC1_CR2 |= 1u << 21;
+    int i = 0;
+    for (; i < 100000 && !(ADC1_SR & (1u << 2)); i++) {}
+    if (i >= 100000) return 0;                      /* no answer: the caller treats 0 as not known */
+    sum += ADC1_JDR1 & 0xFFF;
+  }
+  return (int)(sum / 16 * 3300 / 4095);
+}
+
+/* DM5CQ fork: DipStick's PORT 2 sweep. PORT 1 through the bridge (IN3), then PORT 2 (IN1), each over the
+   same reference; the two input switches cost 2 x 5 ms a point, so DipStick sweeps this way only while a
+   PORT 2 screen or the THRU step needs it. */
+int rf_measure_s11_s21(cf_t *g, cf_t *t, uint32_t n) {
+  int ok = rf_measure_s11(g, n);
+  if (!rf_measure_s21(t, n, 0)) ok = 0;
+  return ok;
 }

@@ -13,7 +13,8 @@
 // DipStick 2.0 for the F V2 (Rev.C and Rev.D) and the F V3: the PORT 2 screens, the resonance marks
 // and the jig. Rev.C fits them now that #349 builds it for size; the V3's receiver has a PORT 2
 // input too (rf_v3.c). (The DeepVNA 101 keeps the feature set its own releases were tested with.)
-#if defined(DT_FV2) && !defined(DT_F1) && !defined(DT_DEEPVNA)
+// The original NanoVNA-F has them too in the DM5CQ fork: PORT 2 through the codec's IN1, as EasyVNA-TNG-F.
+#if defined(DT_FV2) && !defined(DT_DEEPVNA)
 #define DT_S21
 #define DT_RES_MARK
 #define DT_CHOKE_JIG

@@ -121,8 +121,8 @@ typedef struct { freq_t lo, hi; const char *name; } dt_band_t;
 #endif
 // DipStick 2.0 on the F V2 (Rev.C and Rev.D) and the F V3: the PORT 2 screens and the resonance marks
 // (as dt_screens.h, which comes later; the declarations below need them now)
-#if defined(DT_FV2) && !defined(DT_F1) && !defined(DT_DEEPVNA)
-#define DT_S21
+#if defined(DT_FV2) && !defined(DT_DEEPVNA)
+#define DT_S21            // the original NanoVNA-F too (DM5CQ fork): PORT 2 through the codec's IN1
 #define DT_RES_MARK
 #endif
 #ifdef DT_CUSTOM_RANGE

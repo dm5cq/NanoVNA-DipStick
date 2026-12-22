@@ -37,6 +37,13 @@ void rf_measure(rf_meas_t *m, uint32_t nsamp);   /* nsamp: whole IF cycles (RF_A
 int  rf_measure_s11(cf_t *g, uint32_t nsamp);    /* raw reflection (test port / reference); 0 if no data */
 int  rf_measure_s11_s21(cf_t *g, cf_t *t, uint32_t nsamp);   /* ...and PORT 2 over the same reference (rf.c, Rev.D) */
 float rf_level_db(const cf_t *z, uint32_t nsamp);   /* signal level, dB below full scale */
+#ifdef DT_F1
+/* DM5CQ fork, from EasyVNA-TNG-F (NANOVNA_F/rf_f1.c) */
+typedef struct { int ref_pp, dut_pp; float if_hz; } rf_diag_t;
+int  rf_diag(uint32_t nsamp, rf_diag_t *d);   /* raw sample ranges, IF offset from the reference phase drift */
+int  rf_chip_temp_mv(void);                   /* processor temperature sensor, mV (0: not known) */
+int  rf_measure_s21(cf_t *g, uint32_t nsamp, int gain);   /* port 2 / reference; gain 0..3 = +0..18 dB */
+#endif
 #ifdef DT_FV3
 int  rf_v3_lmx(void);                     /* 1: LMX2572-type synthesizers, 0: MAX2870-type (known after rf_init) */
 #endif

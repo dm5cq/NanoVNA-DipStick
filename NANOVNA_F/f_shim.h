@@ -24,6 +24,7 @@ typedef struct {
 void tlv320aic3204_adc_filter_enable(int enable);
 void tlv320aic3204_init_slave(void);
 void tlv320aic3204_select_in3(void);
+void tlv320aic3204_select_in1(void);   /* DM5CQ (from EasyVNA-TNG-F): port 2 (S21) */
 void tlv320aic3204_set_gain(int lgain, int rgain);
 void si5351_init(void);
 int  si5351_set_frequency_with_offset_expand(int freq, int offset, uint8_t drive_strength);
