@@ -57,6 +57,15 @@ const dt_band_t dt_bands[DT_BANDS_ALL] = {
   { 968000000,  988000000, "ADS-B 978"},
   {1080000000, 1100000000, "ADS-B 1090"},
 #endif
+#if DT_BAND_COUNT > 26
+  // DM5CQ fork (original NanoVNA-F), for Germany, Austria and Europe. After ADS-B: saved results and the
+  // power-on band are stored by index. 4m: the IARU Region 1 band plan's 70.0-70.5 MHz (in DL allowed in
+  // part and for a time only, in OE not yet; the sweep shows the antenna's dip either way).
+  { 70000000,  70500000, "4m"},
+  {149018750, 149118750, "Freenet"},      // DL, 6 analog + 12 digital channels
+  {446000000, 446200000, "PMR446"},       // Europe, 16 channels
+  {433050000, 434790000, "LPD 433"},      // Europe, 69 channels (the ISM band, as LoRa 433)
+#endif
 #ifdef DT_CUSTOM_RANGE
   // The range the user typed (DT_BAND_CUSTOM). Its edges are dt_custom_lo and dt_custom_hi.
   {0, 0, "Custom"},
@@ -122,6 +131,12 @@ static const freq_t dt_mode_hz[3][DT_BAND_COUNT][DT_MODE_COUNT - 1] = {
     /* ADS978*/ {        0, 978000000UL,         0,         0,         0 },
     /* ADS1090*/{        0,1090000000UL,         0,         0,         0 },
 #endif
+#if DT_BAND_COUNT > 26
+    /* 4m    */ { 70050000UL, 70154000UL, 70200000UL,         0, 70450000UL },
+    /* Freenet*/{        0,         0,         0,         0, 149068750UL },
+    /* PMR446*/ {        0,         0,         0,         0, 446100000UL },
+    /* LPD   */ {        0,         0,         0,         0, 433920000UL },
+#endif
   },
   { /* Region 2 (Americas) — ARRL / FCC Extra */
     /* 160m  */ { 1821500UL,  1805000UL,  1921500UL,  1885000UL,         0 },
@@ -152,6 +167,12 @@ static const freq_t dt_mode_hz[3][DT_BAND_COUNT][DT_MODE_COUNT - 1] = {
     /* ADS978*/ {        0, 978000000UL,         0,         0,         0 },
     /* ADS1090*/{        0,1090000000UL,         0,         0,         0 },
 #endif
+#if DT_BAND_COUNT > 26
+    /* 4m    */ { 70050000UL, 70154000UL, 70200000UL,         0, 70450000UL },
+    /* Freenet*/{        0,         0,         0,         0, 149068750UL },
+    /* PMR446*/ {        0,         0,         0,         0, 446100000UL },
+    /* LPD   */ {        0,         0,         0,         0, 433920000UL },
+#endif
   },
   { /* Region 3 (Asia-Pacific) — IARU R3 2024 */
     /* 160m  */ { 1815000UL,  1835000UL,  1920000UL,  1855000UL,         0 },
@@ -181,6 +202,12 @@ static const freq_t dt_mode_hz[3][DT_BAND_COUNT][DT_MODE_COUNT - 1] = {
 #if DT_BAND_COUNT > 24
     /* ADS978*/ {        0, 978000000UL,         0,         0,         0 },
     /* ADS1090*/{        0,1090000000UL,         0,         0,         0 },
+#endif
+#if DT_BAND_COUNT > 26
+    /* 4m    */ { 70050000UL, 70154000UL, 70200000UL,         0, 70450000UL },
+    /* Freenet*/{        0,         0,         0,         0, 149068750UL },
+    /* PMR446*/ {        0,         0,         0,         0, 446100000UL },
+    /* LPD   */ {        0,         0,         0,         0, 433920000UL },
 #endif
   },
 };

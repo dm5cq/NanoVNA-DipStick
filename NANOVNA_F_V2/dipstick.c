@@ -113,7 +113,11 @@ enum { TRC_LOGMAG = 0, TRC_SMITH = 3, TRC_SWR = 6, TRC_R = 9, TRC_X = 10 };
 
 // Bands, modes and results: as in nanovna.h
 typedef struct { freq_t lo, hi; const char *name; } dt_band_t;
+#ifdef DT_F1
+#define DT_BAND_COUNT     30   // DM5CQ: + 4m, Freenet, PMR446, LPD 433 (Europe), after ADS-B 978 and 1090
+#else
 #define DT_BAND_COUNT     26   // with ADS-B 978 and 1090
+#endif
 // "Custom range", a band whose edges the user types, as on the H4 in DT-2.0 (first on the F V2 in V0.19).
 // The original NanoVNA-F and the DeepVNA 101 keep the feature set their own releases were tested with.
 #if !defined(DT_F1) && !defined(DT_DEEPVNA)

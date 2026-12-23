@@ -64,9 +64,19 @@ static uint8_t dt_rfc_n;
 // Main menu entries
 // Cable Check coax types: velocity factor (typical; foam and solid versions differ)
 static const struct { const char *name; float vf; } dt_coax[] = {
+#ifdef DT_F1
+  // DM5CQ fork: the cables used in DL and OE first, velocity factors from the makers' data sheets
+  // (SSB-Electronic, M&P). 16 at most: the choice is kept in 4 bits.
+  {"RG-58", 0.66f}, {"RG-213", 0.66f}, {"Aircell 5", 0.82f}, {"Aircell 7", 0.85f},
+  {"Ecoflex 10", 0.86f}, {"Ecoflex 10 Plus", 0.85f}, {"Ecoflex 15", 0.85f}, {"H155", 0.80f},
+  {"Hyperflex 10", 0.87f}, {"Aircom Plus", 0.85f}, {"RG-8X", 0.78f}, {"LMR-400", 0.85f},
+  {"LMR-240", 0.84f}, {"RG-174", 0.66f}, {"RG-316", 0.69f}, {"RG-59 (75)", 0.66f},
+#else
   {"RG-58", 0.66f}, {"RG-8X", 0.78f}, {"RG-213", 0.66f}, {"LMR-240", 0.84f},
   {"LMR-400", 0.85f}, {"RG-174", 0.66f}, {"RG-316", 0.69f}, {"RG-6", 0.85f}, {"RG-59", 0.66f},
+#endif
 };
+_Static_assert(sizeof dt_coax / sizeof dt_coax[0] <= 16, "the coax choice is kept in 4 bits");
 #define DT_COAX_COUNT ((int)(sizeof dt_coax / sizeof dt_coax[0]))
 #define DT_VF_MIN 30                 // custom velocity factor: 0.30 or more (real coax is about 0.60-0.95)
 static int dt_vf_on(void) { return (DT_CFG_FLAGS & DT_FLAG_VF_CUSTOM) != 0; }
@@ -115,7 +125,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V0.2-DM5CQ-5"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
+#define DT_FV2_VERSION "V0.2-DM5CQ-6"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -248,9 +258,38 @@ static const struct { const char *name, *span; uint8_t first, count; } dt_groups
   {"HF",             "160m\x83" "10m",   DT_BAND_HF_FIRST,   DT_BAND_VU_FIRST - DT_BAND_HF_FIRST},
   {"VHF / UHF",      "6m\x83" "23cm",    DT_BAND_VU_FIRST,   DT_BAND_LORA_FIRST - DT_BAND_VU_FIRST},
   {"LoRa / ISM",     "433 \x80 868 \x80 915", DT_BAND_LORA_FIRST, DT_BAND_SVC_FIRST - DT_BAND_LORA_FIRST},
+#if DT_BAND_COUNT > 26
+  {"Other services", "Freenet \x80 PMR \x80 LPD \x80 CB", DT_BAND_SVC_FIRST, DT_BAND_COUNT - DT_BAND_SVC_FIRST},
+#else
   {"Other services", "Air \x80 Marine \x80 GMRS \x80 CB", DT_BAND_SVC_FIRST, DT_BAND_COUNT - DT_BAND_SVC_FIRST},
+#endif
 };
 #define DT_GROUPS 4
+
+// The bands of a group, in the order shown. Most builds: a run of dt_bands[]. The original NanoVNA-F
+// (DM5CQ fork) lists them by region: in Region 1 (Europe) VHF / UHF is 6m, 4m, 2m, 70cm and 23cm (no
+// 1.25m or 33cm), and Other services puts Freenet, PMR446, LPD 433 and CB first (no MURS or GMRS/FRS).
+#if DT_BAND_COUNT > 26
+static const uint8_t dt_grp_vu_r1[] = {10, 26, 11, 13, 15};
+static const uint8_t dt_grp_svc_r1[] = {27, 28, 29, 23, 21, 19, 25, 24};
+static const uint8_t dt_grp_vu[] = {10, 26, 11, 12, 13, 14, 15};
+static const uint8_t dt_grp_svc[] = {19, 20, 21, 22, 23, 24, 25, 27, 28, 29};
+static const uint8_t *dt_grp_list(int g, int *n) {
+  bool r1 = dt_itu == DT_ITU_R1;
+  if (g == 1) { *n = r1 ? (int)sizeof dt_grp_vu_r1 : (int)sizeof dt_grp_vu; return r1 ? dt_grp_vu_r1 : dt_grp_vu; }
+  if (g == 3) { *n = r1 ? (int)sizeof dt_grp_svc_r1 : (int)sizeof dt_grp_svc; return r1 ? dt_grp_svc_r1 : dt_grp_svc; }
+  return NULL;
+}
+static int dt_grp_n(int g) { int n; return dt_grp_list(g, &n) ? n : dt_groups[g].count; }
+static int dt_grp_band(int g, int i) { int n; const uint8_t *l = dt_grp_list(g, &n); return l ? l[i] : dt_groups[g].first + i; }
+#else
+#define dt_grp_n(g)       (dt_groups[g].count)
+#define dt_grp_band(g, i) (dt_groups[g].first + (i))
+#endif
+static int dt_grp_index(int g, int b) {           // where band b is in group g, or -1
+  for (int i = 0; i < dt_grp_n(g); i++) if (dt_grp_band(g, i) == b) return i;
+  return -1;
+}
 
 #if defined(DT_S21)
 #define DT_MULTI_MAX 12                         // and Choke Check's twelve rows, 160m to 2m
@@ -960,10 +999,9 @@ static void dt_build_model(void) {
     break;
   }
   case V_MULTI: {
-    int first = dt_groups[U.multi_group].first;
     M.screen = DT_SCR_LIST; M.title = "MULTI-BAND SCAN";
     for (int i = 0; i < U.multi_n; i++) {
-      M.items[i].label = dt_bands[first + i].name;
+      M.items[i].label = dt_bands[dt_grp_band(U.multi_group, i)].name;
       char *t = dt_multi_txt[i];
       switch (U.multi_state[i]) {
         case 1: {
@@ -978,6 +1016,9 @@ static void dt_build_model(void) {
           M.items[i].value_good = U.multi_swr[i] <= 1.5f;
           M.items[i].value_warn = U.multi_swr[i] > 2.0f;
           M.items[i].stars = dt_stars(U.multi_swr[i]);
+#ifdef DT_F1
+          M.items[i].swr100 = (uint16_t)(U.multi_swr[i] * 100.0f + 0.5f);   // drawn in the four SWR colours
+#endif
           break;
         }
         case 2: M.items[i].value = "NO CAL"; M.items[i].value_warn = 1; break;
@@ -989,9 +1030,16 @@ static void dt_build_model(void) {
       }
     }
     M.n_items = U.multi_n;
+#if DT_BAND_COUNT > 26
+    M.title = U.multi_group == 1 ? "MULTI-BAND SCAN VHF/UHF" : "MULTI-BAND SCAN HF";
+    M.note = U.multi_busy ? "Scanning, one band at a time..." :
+             "Best SWR and its frequency in MHz. Select a band to tune it. The second key switches HF and VHF/UHF (6m to 23cm).";
+    dt_set_keys("MENU", U.multi_group == 1 ? "HF" : "VHF/UHF", "SCAN", "OPEN");
+#else
     M.note = U.multi_busy ? "Scanning, one band at a time..." :
              "Best SWR and its frequency in MHz. Select a band to tune it. GROUP picks HF, VHF/UHF, LoRa or other.";
     dt_set_keys("MENU", "GROUP", "SCAN", "OPEN");
+#endif
     break;
   }
   case V_GROUPS:
@@ -1013,11 +1061,11 @@ static void dt_build_model(void) {
     break;
   case V_BANDS: {
     M.screen = DT_SCR_LIST; M.title = dt_groups[U.group].name;
-    int first = dt_groups[U.group].first, n = dt_groups[U.group].count;
+    int n = dt_grp_n(U.group);
     for (int i = 0; i < n && i < DT_LIST_MAX; i++) {
-      int slot = dt_band_cal_slot(first + i);
-      M.items[i].label = dt_bands[first + i].name;
-      M.items[i].value = slot >= 0 ? dt_cal_label(slot, first + i) : "NO CAL";
+      int b = dt_grp_band(U.group, i), slot = dt_band_cal_slot(b);
+      M.items[i].label = dt_bands[b].name;
+      M.items[i].value = slot >= 0 ? dt_cal_label(slot, b) : "NO CAL";
       M.items[i].value_warn = slot < 0;
     }
     M.n_items = n;
@@ -2109,7 +2157,7 @@ static void dt_cal_measure(void) {
 // Multi-band scan: each band of the group, with its own saved calibration
 //------------------------------------------------------------------------------
 static void dt_multi_reset(void) {
-  int n = dt_groups[U.multi_group].count;
+  int n = dt_grp_n(U.multi_group);
   U.multi_n = n > DT_MULTI_MAX ? DT_MULTI_MAX : n;
   for (int i = 0; i < U.multi_n; i++) U.multi_state[i] = 0;
 }
@@ -2310,12 +2358,11 @@ static void dt_vf_nudge(int dir) {
 }
 
 static void dt_multi_scan(void) {
-  int first = dt_groups[U.multi_group].first;
   int loaded = -1;
   dt_multi_reset();
   U.multi_busy = 1;
   for (int i = 0; i < U.multi_n; i++) {
-    int b = first + i, slot = dt_band_cal_slot(b);
+    int b = dt_grp_band(U.multi_group, i), slot = dt_band_cal_slot(b);
     if (slot < 0) { U.multi_state[i] = 2; continue; }
     U.multi_state[i] = 3;
     dt_render();
@@ -2666,7 +2713,7 @@ static int dt_list_len(void) {
 #else
     case V_GROUPS:    return DT_GROUPS;
 #endif
-    case V_BANDS:     return dt_groups[U.group].count;
+    case V_BANDS:     return dt_grp_n(U.group);
     case V_CAL_SETUP: return dt_band >= 0 ? DT_CAL_PRESETS + 1 : DT_CAL_PRESETS;
     case V_SETTINGS:  return S_COUNT;
     case V_SAVED:     return dt_saved_count();
@@ -2855,12 +2902,26 @@ static int dt_band_step_target(int dir) {
   else                                  { first = DT_BAND_SVC_FIRST;  end = DT_BAND_COUNT; }
   freq_t cur = dt_band_lo(dt_band);
   int best = -1;
+#if DT_BAND_COUNT > 26
+  // DM5CQ: by the group lists, so 4m sits between 6m and 2m and the arrows skip what the region does not list
+  (void)first; (void)end;
+  int g0 = dt_grp_index(0, dt_band) >= 0 || dt_grp_index(1, dt_band) >= 0 ? 0 : dt_grp_index(2, dt_band) >= 0 ? 2 : 3;
+  for (int g = g0; g <= (g0 == 0 ? 1 : g0); g++)
+    for (int i = 0; i < dt_grp_n(g); i++) {
+      int b = dt_grp_band(g, i);
+      freq_t f = dt_band_lo(b);
+      if (dir > 0 ? f <= cur : f >= cur) continue;
+      if (best >= 0 && (dir > 0 ? f >= dt_band_lo(best) : f <= dt_band_lo(best))) continue;
+      best = b;
+    }
+#else
   for (int b = first; b < end; b++) {
     freq_t f = dt_band_lo(b);
     if (dir > 0 ? f <= cur : f >= cur) continue;
     if (best >= 0 && (dir > 0 ? f >= dt_band_lo(best) : f <= dt_band_lo(best))) continue;
     best = b;
   }
+#endif
   return best;
 }
 
@@ -3217,7 +3278,7 @@ static void dt_select(void) {
     break;
 #endif
   case V_MULTI:
-    if (U.sel < U.multi_n) dt_open_band(dt_groups[U.multi_group].first + U.sel);
+    if (U.sel < U.multi_n) dt_open_band(dt_grp_band(U.multi_group, U.sel));
     break;
 #ifdef DT_CUSTOM_RANGE
   case V_CUSTOM:
@@ -3231,12 +3292,11 @@ static void dt_select(void) {
 #endif
     U.group = U.sel;
     int sel = 0;
-    if (dt_band >= dt_groups[U.group].first && dt_band < dt_groups[U.group].first + dt_groups[U.group].count)
-      sel = dt_band - dt_groups[U.group].first;
+    if (dt_band >= 0 && dt_grp_index(U.group, dt_band) >= 0) sel = dt_grp_index(U.group, dt_band);
     dt_go(V_BANDS, sel);
     break;
   }
-  case V_BANDS:     dt_open_band(dt_groups[U.group].first + U.sel); break;
+  case V_BANDS:     dt_open_band(dt_grp_band(U.group, U.sel)); break;
   case V_CAL_SETUP:
 #ifdef DT_CAL_MANAGE
     U.clr_armed = 0;
@@ -3421,7 +3481,12 @@ static void dt_key(int k) {
   case V_MULTI:
     if (U.multi_busy) break;
     if (k == 0) dt_back();
+#if DT_BAND_COUNT > 26
+    // DM5CQ: the key flips between HF and VHF / UHF (6m to 23cm), the two that antennas are scanned in
+    if (k == 1) { U.multi_group = U.multi_group == 0 ? 1 : 0; dt_multi_reset(); U.sel = 0; U.dirty = true; dt_multi_scan(); }
+#else
     if (k == 1) { U.multi_group = (U.multi_group + 1) % DT_GROUPS; dt_multi_reset(); U.sel = 0; U.dirty = true; dt_multi_scan(); }
+#endif
     if (k == 2) dt_multi_scan();
     if (k == 3) dt_select();
     break;

@@ -92,7 +92,11 @@ enum { DT_CHART_SWR = 0, DT_CHART_SMITH, DT_CHART_RX, DT_CHART_COUNT,
 #define DT_LIST_MAX   12
 #endif
 extern uint8_t dt_help_clipped;      // set by the last help page drawn if any of its text did not make it
+#ifdef DT_F1
+#define DT_COAX_LIST_MAX 16          // DM5CQ: the European cables as well
+#else
 #define DT_COAX_LIST_MAX 12          // Cable Check selector: one row per coax type
+#endif
 // Glyphs outside ASCII in the DipStick fonts
 #define OHM    "\x7f"
 #define MDOT   "\x80"
@@ -118,6 +122,9 @@ typedef struct {
   uint8_t value_good;    // draw value in the "good" color
   uint8_t value_warn;    // draw value in the "warn" color
   uint8_t stars;         // 1-5: star rating drawn left of the value, 0 none
+#ifdef DT_F1
+  uint16_t swr100;       // DM5CQ: an SWR x 100 for this row: the value takes its SWR colour (0 none)
+#endif
 } dt_item_t;
 
 typedef struct {
@@ -286,7 +293,11 @@ int dt_help_pages(const char *note);   // pages the help text takes (the help sc
 #else
 #define DT_CHECK_TARGET_Y (DT_STATUS_H + 100 + 4 * DT_CHECK_ROW_H)   // the TARGET row
 #endif
+#ifdef DT_F1
+#define DT_CHECK_MODE_H   28                              // DM5CQ: MODE in the big type needs a little more
+#else
 #define DT_CHECK_MODE_H   24                              // indented MODE sub-row under TARGET
+#endif
 #define DT_CHECK_MODE_Y   (DT_CHECK_TARGET_Y + DT_CHECK_ROW_H)
 #define DT_CABLE_LEN_H    (DT_SMALL ? 92 : 100)           // Cable Check length card
 #define DT_CABLE_COAX_Y   (DT_STATUS_H + DT_CABLE_LEN_H)  // the COAX row under it

@@ -37,7 +37,11 @@ const dt_theme_t dt_themes[DT_THEME_COUNT] = {
     DT_RGB(255,255,255), DT_RGB(241,238,228),DT_RGB(26,26,26),    DT_RGB(0,0,0),       DT_RGB(94,94,94),
     DT_RGB(42,42,42),    DT_RGB(138,138,138),DT_RGB(214,210,198), DT_RGB(20,70,184),   DT_RGB(20,70,184),
     DT_RGB(255,255,255), DT_RGB(11,122,59),  DT_RGB(184,80,0),    DT_RGB(20,70,184),   DT_RGB(227,234,248),
+#ifdef DT_F1
+    DT_RGB(0,110,40) },                         // DM5CQ: the 2:1 line dark green too
+#else
     DT_RGB(74,154,108) },
+#endif
   { "PHOSPHOR",
     DT_RGB(2,10,4),      DT_RGB(10,31,15),   DT_RGB(108,240,140), DT_RGB(184,255,200), DT_RGB(47,122,69),
     DT_RGB(88,200,116),  DT_RGB(31,90,48),   DT_RGB(14,42,22),    DT_RGB(51,255,102),  DT_RGB(51,255,102),
@@ -72,6 +76,11 @@ static const dt_theme_t *T;              // (the theme in use, set in dt_render)
 static dt_color_t swr_col(float s) {
   if (T == &dt_themes[1]) return s <= 2.5f ? dt_themes[1].good : dt_themes[1].warn;
   if (T == &dt_themes[6] && s >= 1.505f && s < 2.505f) return DT_RGB(255, 224, 64);   // AMBER: warm yellow, not blue
+#ifdef DT_F1
+  if (T == &dt_themes[2])                        // DM5CQ: DAY (white background): dark shades that read on white
+    return s < 1.505f ? DT_RGB(0, 110, 40) : s < 2.505f ? DT_RGB(0, 80, 200)
+         : s < 2.995f ? DT_RGB(190, 80, 0) : DT_RGB(200, 0, 0);
+#endif
   return s < 1.505f ? DT_RGB(46, 224, 127) : s < 2.505f ? DT_RGB(77, 163, 255)
        : s < 2.995f ? DT_RGB(255, 158, 27) : DT_RGB(255, 64, 64);
 }
@@ -85,6 +94,20 @@ static void swr_curve(const int16_t *pts, const float *v, int n) {
     dt_polyline(pts + 2 * s, e - s + 1, 4, c);
     s = e;
   }
+}
+// DM5CQ: the marker's colour in each theme: one that no curve, grid or band uses there
+static dt_color_t dt_mark_col(void) {
+  static const dt_color_t mc[DT_THEME_COUNT] = {
+    DT_RGB(255, 64, 255),    // DT: magenta
+    DT_RGB(255, 170, 150),   // NIGHT: the palest red, brightest thing on the screen
+    DT_RGB(200, 0, 160),     // DAY: dark magenta on white
+    DT_RGB(0, 229, 255),     // PHOSPHOR: cyan
+    DT_RGB(255, 255, 255),   // CB SAFE: white
+    DT_RGB(0, 255, 255),     // CONTRAST: cyan
+    DT_RGB(255, 255, 255),   // AMBER: white
+  };
+  int th = (int)(T - dt_themes);
+  return mc[th >= 0 && th < DT_THEME_COUNT ? th : 0];
 }
 static const char *swr_word(float s) { return s < 1.505f ? "GOOD" : s < 2.505f ? "OK" : s < 2.995f ? "HIGH" : "BAD"; }
 #define DT_TRACE_W 4                      // curves 4 px instead of 2
@@ -488,8 +511,20 @@ static void build_list(const dt_model_t *m, int row_h) {
         vc = ck[th < DT_THEME_COUNT ? th : 0][it->value_warn == 4 ? 0 : it->value_warn == 2 ? 1 : it->value_warn == 3 ? 2 : 3];
       }
 #endif
+#ifdef DT_F1
+      if (it->swr100) {                                 // DM5CQ: multi-band scan, bigger and in the SWR colour
+        vc = swr_col(it->swr100 / 100.0f);
+        dt_text(r, y + (row_h - dt_font_body.height) / 2, &dt_font_body, vc, DT_RIGHT, it->value);
+        int bx = r - dt_text_width(&dt_font_body, it->value) - 12, bw = 46, bh = 10;
+        float s = it->swr100 / 100.0f, fr = s <= 1 ? 1 : s >= 3 ? 0.1f : 1 - (s - 1) * 0.45f;
+        dt_rect(bx - bw, y + (row_h - bh) / 2, bw, bh, T->rule);
+        dt_rect(bx - bw, y + (row_h - bh) / 2, (int)(bw * fr), bh, vc);
+      } else
+#endif
+      {
       dt_text(r, y + (row_h - dt_font_small.height) / 2, &dt_font_small, vc, DT_RIGHT, it->value);
       if (it->stars) rating(r - dt_text_width(&dt_font_small, it->value) - 10, y + (row_h - 9) / 2, 9, it->stars);
+      }
     }
   }
   // The note only if all of it fits above the keys (long lists leave no room)
@@ -633,6 +668,21 @@ static void build_check(const dt_model_t *m) {
   y += rh;
 #endif
   dt_fmt_freq(b2, m->target);
+#ifdef DT_F1
+  { // DM5CQ: where it measures, big and bold: the frequency in a 2 px field, the mode beside its label
+    const char *tv = dt_strdup(b2);
+    int tw = dt_text_width(&dt_font_big, tv) + 18;
+    dt_text(18, y + (rh - dt_font_body.height) / 2, &dt_font_body, T->text, DT_LEFT, "TARGET");
+    dt_frame(DT_W - 6 - tw, y + 2, tw, rh - 4, 2, T->accent);
+    dt_text(DT_W - 15, y + (rh - dt_font_big.height) / 2, &dt_font_big, T->accent_text, DT_RIGHT, tv);
+    dt_hline(0, y + rh - 1, DT_W, 1, T->rule); y += rh;
+    int mh = DT_CHECK_MODE_H;
+    dt_text(32, y + (mh - dt_font_body.height) / 2, &dt_font_body, T->text, DT_LEFT, "MODE");
+    dt_text(32 + dt_text_width(&dt_font_body, "MODE") + 8, y + (mh - dt_font_small.height) / 2 + 1, &dt_font_small, T->muted, DT_LEFT, "(tap or push)");
+    dt_text(DT_W - 15, y + (mh - dt_font_big.height) / 2, &dt_font_big, T->accent_text, DT_RIGHT, m->mode ? m->mode : "-");
+    dt_hline(0, y + mh - 1, DT_W, 1, T->rule); y += mh;
+  }
+#else
   { // drawn as a field, so it reads as something to tap
     const char *tv = dt_strdup(b2);
     int tw = dt_text_width(&dt_font_body, tv) + 16;
@@ -641,6 +691,7 @@ static void build_check(const dt_model_t *m) {
   }
   // MODE is a sub of TARGET: indented, snaps the target into that band-plan segment
   row_at(y, DT_CHECK_MODE_H, 32, DT_SMALL ? "MODE" : "MODE (TAP OR PUSH)", m->mode ? m->mode : "-", T->accent_text); y += DT_CHECK_MODE_H;
+#endif
   // Action row: trim hint
   int ah = DT_SMALL ? 30 : 41;
   if (m->uncal) {
@@ -733,7 +784,11 @@ static void build_check(const dt_model_t *m) {
     dt_polyline(pts, m->curve_n, DT_TRACE_W, T->trace_color);
 #endif
   }
+#ifdef DT_F1
+  if (ok) dt_vline(graph_x(m, m->f_dip) - 1, G_Y, G_H, 3, dt_mark_col());   // DM5CQ: the dip in the marker colour
+#else
   if (ok) dt_vline(graph_x(m, m->f_dip) - 1, G_Y, G_H, 2, T->strong);
+#endif
   dt_fmt_fixed(b1, m->f0 / 1e6f, 3);
   dt_fmt_fixed(b2, m->f1 / 1e6f, 3);
   dt_text(G_X, G_Y + G_H + 4, &dt_font_small, T->muted, DT_LEFT, dt_strdup(b1));
@@ -1301,7 +1356,7 @@ static void smith_z(float r, float x, int16_t *p) {
 }
 
 // Circle by rotation (no trig in the firmware): n points, closed
-static void smith_circle(float cx, float cy, float rad, int n, dt_color_t c) {
+static void smith_circle_w(float cx, float cy, float rad, int n, dt_color_t c, int w) {
   const float cs = 0.99144486f, sn = 0.13052619f;    // cos, sin of 7.5 degrees: n = 48 is a full circle
   float x = rad, y = 0;
   int16_t *p = dt_pts;
@@ -1311,8 +1366,9 @@ static void smith_circle(float cx, float cy, float rad, int n, dt_color_t c) {
     float nx = x * cs - y * sn; y = x * sn + y * cs; x = nx;
     if (k > DT_CHART_MAX) break;
   }
-  dt_polyline(p, k, 1, c);
+  dt_polyline(p, k, w, c);
 }
+static void smith_circle(float cx, float cy, float rad, int n, dt_color_t c) { smith_circle_w(cx, cy, rad, n, c, 1); }
 
 #ifdef DT_RES_MARK
 // Resonance marks (#76): a ring where X crosses zero, on the Smith chart's real axis or on the
@@ -1327,19 +1383,29 @@ static void res_rings(const dt_model_t *m) {
 
 static void build_smith(const dt_model_t *m) {
   // Grid: outer circle, R = 0.5, 1, 2 circles, X = +-0.5, 1, 2 arcs, real axis
-  smith_circle(0, 0, 1, 48, T->border);
+#ifdef DT_F1
+  // DM5CQ: a grid that can be seen: the lines in the theme's muted colour (not the faint rule), the
+  // outer circle and the 2:1 circle 2 px wide
+  dt_color_t gc = T->border, oc = T->muted;
+  #define SM_W 2
+#else
+  dt_color_t gc = T->rule, oc = T->border;
+  #define SM_W 1
+#endif
+  smith_circle_w(0, 0, 1, 48, oc, SM_W);
   static const float rs[3] = {0.5f, 1, 2};
-  for (int i = 0; i < 3; i++) smith_circle(rs[i] / (rs[i] + 1), 0, 1 / (rs[i] + 1), 48, T->rule);
+  for (int i = 0; i < 3; i++) smith_circle(rs[i] / (rs[i] + 1), 0, 1 / (rs[i] + 1), 48, gc);
   static const float xs[3] = {0.5f, 1, 2};
   static const float rr[12] = {0, 0.1f, 0.25f, 0.45f, 0.7f, 1, 1.5f, 2.3f, 3.5f, 6, 12, 40};
   for (int i = 0; i < 3; i++)
     for (int sgn = -1; sgn <= 1; sgn += 2) {
       for (int k = 0; k < 12; k++) smith_z(rr[k], sgn * xs[i], &dt_pts[2 * k]);
-      dt_polyline(dt_pts, 12, 1, T->rule);
+      dt_polyline(dt_pts, 12, 1, gc);
     }
-  dt_hline(SM_CX - SM_R, SM_CY, 2 * SM_R, 1, T->rule);
+  dt_hline(SM_CX - SM_R, SM_CY, 2 * SM_R, 1, gc);
   // 2:1 SWR circle
-  smith_circle(0, 0, 1.0f / 3, 48, T->two_line);
+  smith_circle_w(0, 0, 1.0f / 3, 48, T->two_line, SM_W);
+  #undef SM_W
   dt_text(smith_px(0.33f) + 3, SM_CY - 15, &dt_font_small, T->two_line, DT_LEFT, "2:1");
   dt_text(SM_CX - SM_R + 2, SM_CY + 3, &dt_font_small, T->muted, DT_LEFT, "short");
   dt_text(SM_CX + SM_R - 2, SM_CY + 3, &dt_font_small, T->muted, DT_RIGHT, "open");
@@ -1351,8 +1417,14 @@ static void build_smith(const dt_model_t *m) {
     res_rings(m);
 #endif
     int mx = smith_px(m->ca[m->mk]), my = smith_py(m->cb[m->mk]);
+#ifdef DT_F1
+    dt_rect(mx - 7, my - 7, 15, 15, T->bg);           // DM5CQ: a bigger marker in the theme's marker colour
+    dt_rect(mx - 6, my - 6, 13, 13, dt_mark_col());
+    dt_rect(mx - 3, my - 3, 7, 7, T->bg);
+#else
     dt_rect(mx - 4, my - 4, 9, 9, T->strong);
     dt_rect(mx - 2, my - 2, 5, 5, T->bg);
+#endif
   }
 }
 
@@ -1379,7 +1451,15 @@ static void chart_frame(const dt_model_t *m) {
 
 static void chart_marker(const dt_model_t *m) {
   if (m->chart_n < 2) return;
+#ifdef DT_F1
+  // DM5CQ: a 3 px line in the marker colour with a pointer on top, easy to find over the curve
+  int x = chart_x(m, m->mk);
+  dt_color_t c = dt_mark_col();
+  dt_vline(x - 1, DT_CHART_PY, DT_CHART_PH, 3, c);
+  tri_down(x, DT_CHART_PY + 6, 7, c);
+#else
   dt_vline(chart_x(m, m->mk), DT_CHART_PY, DT_CHART_PH, 1, T->strong);
+#endif
 }
 
 static int swr_chart_y(float v, float top) {
@@ -1752,8 +1832,13 @@ static char *fmt_len(char *p, float m, bool feet) {
 }
 
 // Box of every coax type, sitting just above the keys. Same geometry as dt_coax_hit.
+// More than ten types (the DM5CQ European list) go into two columns, filled top to bottom.
+static int coax_cols(const dt_model_t *m) { return m->coax_n > 10 ? 2 : 1; }
+static int coax_rows(const dt_model_t *m) { int c = coax_cols(m); return (m->coax_n + c - 1) / c; }
+
 static int coax_box(const dt_model_t *m, int *head, int *row_h, int *bx, int *bw) {
-  int n = m->coax_n < 1 ? 1 : m->coax_n;
+  int n = coax_rows(m);
+  if (n < 1) n = 1;
   int head_h = 28, gap = 6;
   int top_min = DT_CABLE_COAX_Y + 4;             // keep the length card clear of the box
   int room = DT_KEYS_Y - gap - top_min;
@@ -1769,28 +1854,32 @@ static int coax_box(const dt_model_t *m, int *head, int *row_h, int *bx, int *bw
 static void build_coax_sheet(const dt_model_t *m) {
   int head, rh, x, w;
   int top = coax_box(m, &head, &rh, &x, &w);
-  int n = m->coax_n;
-  int box_h = head + rh * n;
+  int n = m->coax_n, cols = coax_cols(m), rows = coax_rows(m);
+  int box_h = head + rh * rows;
+  int cw = w / cols;
   dt_rect(x, top, w, box_h, T->panel);
   dt_rect(x, top, w, 3, T->accent);              // lip: the box is pushed up off the keys
   dt_frame(x, top, w, box_h, 1, T->border);
   dt_text(x + 14, top + (head - dt_font_bodyb.height) / 2, &dt_font_bodyb, T->accent_text, DT_LEFT, "COAX TYPE");
   dt_text(x + w - 14, top + (head - dt_font_small.height) / 2, &dt_font_small, T->muted, DT_RIGHT, "VF");
   dt_hline(x + 1, top + head - 1, w - 2, 1, T->rule);
-  const dt_font_t *nf = rh >= dt_font_big.height + 2 ? &dt_font_big : &dt_font_bodyb;
-  int y = top + head;
-  for (int i = 0; i < n; i++, y += rh) {
+  if (cols > 1) dt_vline(x + cw, top + head, rh * rows - 1, 1, T->rule);
+  const dt_font_t *nf = (cols == 1 && rh >= dt_font_big.height + 2) ? &dt_font_big : &dt_font_bodyb;
+  for (int i = 0; i < n; i++) {
+    int c = i / rows, r = i % rows;
+    int cx = x + c * cw, y = top + head + r * rh;
     bool sel = (i == m->coax_sel);
-    int rh_draw = (i + 1 == n) ? rh - 1 : rh;    // leave the box's bottom edge
+    int rh_draw = (r + 1 == rows) ? rh - 1 : rh; // leave the box's bottom edge
     if (sel) {
-      dt_rect(x + 1, y, w - 2, rh_draw, T->bg);
-      dt_rect(x + 1, y, 5, rh_draw, T->accent);
-    } else if (i + 1 < n)
-      dt_hline(x + 14, y + rh - 1, w - 28, 1, T->rule);
-    dt_text(x + 16, y + (rh - nf->height) / 2, nf, sel ? T->accent_text : T->text, DT_LEFT, m->coax_name[i]);
+      dt_rect(cx + 1, y, cw - 2, rh_draw, T->bg);
+      dt_rect(cx + 1, y, 5, rh_draw, T->accent);
+    } else if (r + 1 < rows)
+      dt_hline(cx + 12, y + rh - 1, cw - 24, 1, T->rule);
+    dt_text(cx + 14, y + (rh - nf->height) / 2, nf, sel ? T->accent_text : T->text, DT_LEFT, m->coax_name[i]);
     char b[8];
     dt_fmt_fixed(b, m->coax_vf[i], 2);
-    dt_text(x + w - 14, y + (rh - dt_font_body.height) / 2, &dt_font_body, sel ? T->accent_text : T->muted, DT_RIGHT, dt_strdup(b));
+    const dt_font_t *vf = cols > 1 ? &dt_font_small : &dt_font_body;
+    dt_text(cx + cw - 10, y + (rh - vf->height) / 2, vf, sel ? T->accent_text : T->muted, DT_RIGHT, dt_strdup(b));
   }
 }
 
@@ -1798,10 +1887,12 @@ int dt_coax_hit(const dt_model_t *m, int x, int y) {
   if (!m->coax_open || m->coax_n < 1) return -2;
   int head, rh, bx, bw;
   int top = coax_box(m, &head, &rh, &bx, &bw);
-  int bot = top + head + rh * m->coax_n;
+  int cols = coax_cols(m), rows = coax_rows(m);
+  int bot = top + head + rh * rows;
   if (x < bx || x >= bx + bw || y < top || y >= bot) return -2;
   if (y < top + head) return -1;
-  int i = (y - top - head) / rh;
+  int c = (x - bx) * cols / bw;
+  int i = c * rows + (y - top - head) / rh;
   return i < m->coax_n ? i : -1;
 }
 

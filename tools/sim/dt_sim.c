@@ -88,7 +88,9 @@ enum { TRC_LOGMAG = 0, TRC_SMITH = 3, TRC_SWR = 6, TRC_R = 9, TRC_X = 10 };
 #define VNA_MODE(x) 0
 
 typedef struct { freq_t lo, hi; const char *name; } dt_band_t;
-#ifdef DT_V2
+#if defined(DT_F1)
+#define DT_BAND_COUNT     30      // DM5CQ fork: + 4m, Freenet, PMR446, LPD 433
+#elif defined(DT_V2)
 #define DT_BAND_COUNT     26
 #else
 #define DT_BAND_COUNT     24
@@ -951,7 +953,12 @@ static int dt_sim_fv2(void) {
   snap("fv2_check_23cm");
   // ADS-B on the F V2 (from pull request #104): covered by the ranges it already has
   { int b0 = dt_band;
+#ifdef DT_F1
+    expect("NanoVNA-F (DM5CQ): 30 bands, 4m, Freenet, PMR446, LPD 433 after ADS-B", DT_BAND_COUNT == 30 && !strcmp(dt_bands[25].name, "ADS-B 1090") &&
+           !strcmp(dt_bands[26].name, "4m") && !strcmp(dt_bands[27].name, "Freenet") && !strcmp(dt_bands[28].name, "PMR446") && !strcmp(dt_bands[29].name, "LPD 433"));
+#else
     expect("F V2: 26 bands with ADS-B 978 and 1090", DT_BAND_COUNT == 26 && !strcmp(dt_bands[25].name, "ADS-B 1090"));
+#endif
     dt_select_band(25); loop_once();
     expect("F V2: ADS-B 1090 targets 1090 and sweeps 1070 to 1110 MHz", dt_target_freq == 1090000000U && frequency0 == 1070000000U && frequency1 == 1110000000U);
     dt_go(V_CHECK, 0); loop_once(); dt_build_model(); snap("fv2_check_adsb_1090");
@@ -1153,7 +1160,7 @@ static int dt_sim_fv2(void) {
   printf("Cable Check and Coax Test\n");
   dt_go(V_MENU, M_CABLE); push(); expect_view(V_CABLE, -1);
   jog(1);
-  attached = PART_CABLE; cab_len = 10; cab_end = 1; cab_vf = 0.78; cab_k = 0.05;
+  attached = PART_CABLE; cab_len = 10; cab_end = 1; cab_vf = dt_coax[DT_COAX_IDX].vf; cab_k = 0.05;   // whichever coax the jog picked
   push(); dt_build_model();
   expect("10 m cable reads within 1%", (M.cab_flags & DT_CABLE_VALID) && fabs(M.cab_len - 10) < 0.1);
   snap("fv2_cable_10m");

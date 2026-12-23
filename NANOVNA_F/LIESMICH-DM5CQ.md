@@ -1,6 +1,6 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-5`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-6`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
@@ -66,6 +66,25 @@ PORT 2 / THRU, RF CHECK, Ton, Halten in Tune Mode, Rufzeichen, Messungen speiche
   Prüfsumme wird zuletzt geschrieben: ein abgebrochenes Bild wird nie angezeigt.
 - Geprüft im Emulator mit der echten Firmware: das OV-C15-Logo kommt Punkt für Punkt so heraus
   wie in der Vorschau der Seite.
+
+**Version 5:** Am Gerät geprüft (HW 2.2, DM5CQ): alles GO, auch das Startbild.
+
+**Version 6: Bänder, Kabel, Lesbarkeit**
+- **Multiband-Scan HF und VHF/UHF:** Die Taste unten links schaltet zwischen HF (160 m bis 10 m) und
+  VHF/UHF (6 m, 4 m, 2 m, 70 cm, 23 cm). Jede Zeile zeigt das beste SWR mit Frequenz und einen Balken in der SWR-Farbe.
+- **Antenna Check:** TARGET und MODE groß und fett, die Frequenz im Rahmen.
+- **Smith-Diagramm:** Außenkreis und 2:1-Kreis dicker, Gitterlinien heller.
+- **Marker:** eigene, gut sichtbare Farbe je Farbschema (DT Magenta, NIGHT Hellrot, DAY dunkles Magenta,
+  PHOSPHOR und CONTRAST Cyan, CB SAFE und AMBER Weiß). In der SWR-Kurve eine dicke Linie mit Dreieck,
+  im Smith-Diagramm ein großes Quadrat, in Antenna Check die Linie am Dip.
+- **Kabel-Check:** 16 Kabeltypen in zwei Spalten, die in DL und OE üblichen zuerst: RG-58, RG-213, Aircell 5 (VF 0,82),
+  Aircell 7 (0,85), Ecoflex 10 (0,86), Ecoflex 10 Plus (0,85), Ecoflex 15 (0,85), H155 (0,80), Hyperflex 10 (0,87),
+  Aircom Plus (0,85), dazu RG-8X, LMR-400, LMR-240, RG-174, RG-316, RG-59 (75 Ω). RG-6 ist dafür weggefallen.
+- **Neue Bänder und Dienste:** 4 m (70,0–70,5 MHz, IARU-Region-1-Plan; in DL nur zeitweise 70,150–70,210 MHz
+  geduldet, in OE nicht freigegeben – also nur zum Messen), Freenet (149,01875–149,11875 MHz), PMR446 (446,0–446,2 MHz),
+  LPD 433 (433,050–434,790 MHz). In Region 1 stehen unter BAND → Other services Freenet, PMR446, LPD 433, CB, Marine,
+  Airband und ADS-B; MURS und GMRS/FRS (USA) nur noch in Region 2.
+- **Thema DAY (hell):** SWR-Farben dunkel (Dunkelgrün, Dunkelblau, Dunkelorange, Dunkelrot), auch die 2:1-Linie, damit sie auf Weiß gut lesbar sind.
 
 **Test-Checkliste und Kurzanleitung zum Ausdrucken (PDF):** `dm5cq/NanoVNA-F_DipStick-DM5CQ_Testcheckliste_DE.pdf`,
 englisch `dm5cq/NanoVNA-F_DipStick-DM5CQ_Test-Checklist_EN.pdf` (erzeugt mit `tools/dm5cq/guide/make_guide.py`).
