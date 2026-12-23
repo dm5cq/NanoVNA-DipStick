@@ -330,6 +330,23 @@ int rf_diag(uint32_t n, rf_diag_t *d) {
   return !dead;
 }
 
+/* DM5CQ-8: the raw range of PORT 2 (codec IN1), for RF CHECK with a cable from PORT 1 to PORT 2 */
+int rf_p2_pp(void) {
+  select_input(1, 0);
+  dead = 0;
+  int plo = 32767, phi = -32768;
+  if (i2s_wait(BLOCK)) {
+    for (uint32_t i = 0; i < BLOCK; i++) {
+      int x = (int16_t)ring[((rd + i) % NFR) * 2 + 1];
+      if (x < plo) plo = x;
+      if (x > phi) phi = x;
+    }
+    rd = (rd + BLOCK) % NFR;
+  }
+  select_input(3, 0);
+  return dead || phi <= plo ? 0 : phi - plo;
+}
+
 /* Processor temperature sensor (ADC1 channel 16; the battery uses ADC2), in mV. */
 #define RCC_APB2ENR_F REG(0x40021018)
 #define ADC1_SR    REG(0x40012400)

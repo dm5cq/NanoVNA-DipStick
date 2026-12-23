@@ -40,7 +40,8 @@ float rf_level_db(const cf_t *z, uint32_t nsamp);   /* signal level, dB below fu
 #ifdef DT_F1
 /* DM5CQ fork, from EasyVNA-TNG-F (NANOVNA_F/rf_f1.c) */
 typedef struct { int ref_pp, dut_pp; float if_hz; } rf_diag_t;
-int  rf_diag(uint32_t nsamp, rf_diag_t *d);   /* raw sample ranges, IF offset from the reference phase drift */
+int  rf_diag(uint32_t nsamp, rf_diag_t *d);
+int  rf_p2_pp(void);                            /* DM5CQ-8 (F1): PORT 2's raw range */   /* raw sample ranges, IF offset from the reference phase drift */
 int  rf_chip_temp_mv(void);                   /* processor temperature sensor, mV (0: not known) */
 int  rf_measure_s21(cf_t *g, uint32_t nsamp, int gain);   /* port 2 / reference; gain 0..3 = +0..18 dB */
 #endif

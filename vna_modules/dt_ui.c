@@ -67,7 +67,7 @@ static uint16_t dt_name_seq;                       // ... the log record it goes
 static int8_t dt_name_slot;                        // ... and the saved result to show afterwards
 #define DT_KB_MAX (dt_name_mode ? 12 : 10)
 static void dt_name_done(int keep);                // DM5CQ-7, below
-static const char *dt_rfc_rows[10][2];             // RF check: label, value
+static const char *dt_rfc_rows[16][2];             // RF check: label, value
 static uint8_t dt_rfc_n;
 #endif
 
@@ -158,7 +158,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V0.2-DM5CQ-7"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
+#define DT_FV2_VERSION "V0.2-DM5CQ-8"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -1612,7 +1612,8 @@ static void dt_build_model(void) {
     M.screen = DT_SCR_LIST; M.title = "RF CHECK"; M.sel = 255;
     for (int i = 0; i < dt_rfc_n; i++) { M.items[i].label = dt_rfc_rows[i][0]; M.items[i].value = dt_rfc_rows[i][1]; }
     M.n_items = dt_rfc_n;
-    M.note = "PORT 1 open: PORT well over 1000. 50 " OHM " load: PORT low, under about 300. REF over 1000 everywhere.";
+    M.note = "PORT 1 open: PORT well over 1000. 50 " OHM " load: PORT low, under about 300. REF over 1000 everywhere. "
+             "P2 rows: with a cable PORT 1 to PORT 2 well up, without it low.";
     dt_set_keys("BACK", "REDO", NULL, NULL);
     break;
 #endif
@@ -2619,7 +2620,14 @@ static void dt_thru_measure(void) {
   int n = sweep_points, weak = 0;
   for (int i = 0; i < n; i++) {
     const float *t = cal_data[CAL_THRU][i], *e = cal_data[ETERM_ER][i];
-    if (t[0] * t[0] + t[1] * t[1] < 1e-3f * (e[0] * e[0] + e[1] * e[1])) weak++;
+#ifdef DT_F1
+    // DM5CQ-8: on the original NanoVNA-F PORT 2 (codec IN1) hears much less than the bridge above 1 GHz
+    // (harmonics): 23 cm read as "no signal" with the cable on (DM5CQ, HW 2.2). There -50 dB, not -30 dB.
+    float lim = getFrequency(i) > 1000000000u ? 1e-5f : 1e-3f;
+#else
+    const float lim = 1e-3f;
+#endif
+    if (t[0] * t[0] + t[1] * t[1] < lim * (e[0] * e[0] + e[1] * e[1])) weak++;
   }
   if (weak > n / 2) { dt_thru_arm(); U.cal_warn = 6; U.dirty = true; return; }   // not kept
   cal_done();

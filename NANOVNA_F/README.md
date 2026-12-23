@@ -1,6 +1,6 @@
 # DipStick for the original NanoVNA-F (experimental)
 
-> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V0.2-DM5CQ-7`).** DipStick's screens, plus the parts
+> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V0.2-DM5CQ-8`).** DipStick's screens, plus the parts
 > that were worked out and checked on a NanoVNA-F **HW 2.2** (Deepelec) for
 > [EasyVNA-TNG-F](https://github.com/dm5cq/NanoVNA-N_2_EaesyVVA-TNG):
 >
@@ -18,10 +18,11 @@
 > | Start picture: up to 480 x 520 in 16 colours, run-length coded, 64 KB at 0x0804C800 (survives firmware updates); console `logo begin / w / end / clear`; `tools/dm5cq/bootimage.html` (English) or `bootbild.html` (German) converts, previews and sends it | new in V0.2-DM5CQ-5; firmware decode checked in an emulator against the page's preview, shell test |
 > | V0.2-DM5CQ-6: multi-band scan switches HF / VHF-UHF (6 m, 4 m, 2 m, 70 cm, 23 cm) and lists best SWR and frequency per band; TARGET and MODE big and bold in Antenna Check; stronger Smith grid; marker colour per theme; 16 coax types in a two-column picker (Aircell 5/7, Ecoflex 10/10 Plus/15, H155, Hyperflex 10, Aircom Premium first); new bands 4 m, Freenet, PMR446, LPD 433 (Region 1 services list without MURS and GMRS/FRS); dark SWR colours in the DAY theme | new; simulator |
 > | V0.2-DM5CQ-7: Cable Check in metres by default and a DATASHEET row (maker's loss at 146 MHz for the measured length); Antenna Check target as a cyan line with a pointer, IARU Region 1 band plan strip, trim hint in cm for a half-wave dipole; Saved Results in the SWR colours; a name after SAVE (12 characters, SKIP); 50-record log at 0x0805C800 (the old 20 at 0x08047800 still read); Tune beep Best / Pitch / Off; low-battery mark and tone; RE-CAL after a 10 C change; console `capture` (run-length screenshot); new PC page with finer grid, 2:1 points and width, compare, printable report, live view and screenshot | new; simulator, shell test, page tested against a mock unit |
+> | V0.2-DM5CQ-8: THRU step above 1 GHz accepts PORT 2 down to -50 dB of the reflection tracking (23 cm read "no signal" with the cable on, HW 2.2); RF CHECK lists PORT 2 levels at 435, 900 and 1296 MHz; PC page shows its version | THRU limit from a hardware report; levels to be checked on HW 2.2 |
 > | `info` answers `Board: NanoVNA-F` (NanoVNA-Saver's 1.5 GHz class, not F_V2), scan with mask 4 measures S21 | new; shell test |
 >
 > All of V0.2-DM5CQ-4, -5 and -7 checked on HW 2.2 by DM5CQ ("alle Tests GO").
-> Built with `-Os`, 157,256 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
+> Built with `-Os`, 157,616 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
 > bootloader takes (measured on HW 2.2). Settings and calibrations of earlier builds are kept.
 > The simulator runs clean for this board (`-DDT_F1 -DDT_FV2_USB`, see LIESMICH-DM5CQ.md) and for all others.
 > HW 2.3/3.x owners please report in [issue #52](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/52).

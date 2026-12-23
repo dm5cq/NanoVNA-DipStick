@@ -163,7 +163,7 @@ static void dt_f1_tick(void) {
 /* RF check (from EasyVNA-TNG-F): the receiver's raw levels at six frequencies, the IF, the processor's
    temperature, the battery and the USB link. Rows are "label|value" for the list screen. */
 static const uint32_t f1_rfc_hz[6] = {1000000u, 10000000u, 145000000u, 435000000u, 900000000u, 1296000000u};
-static char f1_rfc_txt[10][24];
+static char f1_rfc_txt[16][24];
 int dt_f1_rfcheck(const char *rows[][2]) {
   static const char *const lab[6] = {"1 MHz", "10 MHz", "145 MHz", "435 MHz", "900 MHz", "1296 MHz"};
   int n = 0;
@@ -177,6 +177,13 @@ int dt_f1_rfcheck(const char *rows[][2]) {
     else { memcpy(p, "REF ", 4); p = fmt_int(p + 4, d.ref_pp); memcpy(p, "  PORT ", 7); p = fmt_int(p + 7, d.dut_pp); *p = 0; }
     if (i == 1) if_hz = d.if_hz;
     rows[n][0] = lab[i]; rows[n][1] = f1_rfc_txt[n]; n++;
+  }
+  /* DM5CQ-8: PORT 2 at the three highest frequencies; with a cable PORT 1 -> PORT 2 it should be well up */
+  for (int i = 3; i < 6; i++) {
+    static const char *const lab2[3] = {"P2 435 MHz", "P2 900 MHz", "P2 1296 MHz"};
+    rf_set_freq(f1_rfc_hz[i]);
+    char *p = f1_rfc_txt[n]; memcpy(p, "PORT 2  ", 8); fmt_int(p + 8, rf_p2_pp());
+    rows[n][0] = lab2[i - 3]; rows[n][1] = f1_rfc_txt[n]; n++;
   }
   { char *p = f1_rfc_txt[n]; p = fmt_int(p, (int32_t)(5000.0f + if_hz)); memcpy(p, " Hz", 4);
     rows[n][0] = "IF (5000 Hz)"; rows[n][1] = f1_rfc_txt[n]; n++; }

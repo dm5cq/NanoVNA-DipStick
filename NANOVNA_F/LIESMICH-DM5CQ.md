@@ -1,6 +1,6 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-7`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-8`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
@@ -106,6 +106,15 @@ PORT 2 / THRU, RF CHECK, Ton, Halten in Tune Mode, Rufzeichen, Messungen speiche
   2:1-Punkte und 2:1-Breite im Bild; Messungen **vergleichen**, **Bericht drucken / als PDF**, **Live-Ansicht** und **Bildschirmfoto**.
 
 **Version 7:** Am Gerät geprüft (HW 2.2, DM5CQ): alle Tests und Messungen GO.
+
+**Version 8 (Korrektur):**
+- **THRU bei 23 cm:** Über 1 GHz hört PORT 2 (Codec-Eingang IN1) viel weniger als die Messbrücke, weil das Signal
+  aus Oberwellen kommt. Der THRU-Schritt meldete deshalb „no signal“, obwohl das Kabel steckte. Über 1 GHz gilt jetzt
+  −50 dB statt −30 dB als Grenze.
+- **RF CHECK:** drei neue Zeilen **P2 435 / 900 / 1296 MHz** zeigen den Pegel an PORT 2. Mit Kabel PORT 1 › PORT 2 sollen
+  sie deutlich höher sein als ohne. So sieht man, ob bei 23 cm genug ankommt.
+- **PC-Seite:** oben steht jetzt die Version der Seite (z. B. „· V0.2-DM5CQ-8“). Fehlen im Bild die farbigen Bereiche,
+  die feinen Linien und der Marker, ist noch eine alte Seite offen.
 
 **Test-Checkliste und Kurzanleitung zum Ausdrucken (PDF):** `dm5cq/NanoVNA-F_DipStick-DM5CQ_Testcheckliste_DE.pdf`,
 englisch `dm5cq/NanoVNA-F_DipStick-DM5CQ_Test-Checklist_EN.pdf` (erzeugt mit `tools/dm5cq/guide/make_guide.py`).

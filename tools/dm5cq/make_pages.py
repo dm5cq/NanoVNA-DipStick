@@ -100,7 +100,7 @@ PAGE = r'''<!DOCTYPE html>
 </style>
 </head>
 <body>
-<header><h1>@h1@</h1><a href="@otherfile@">@other@</a></header>
+<header><h1>@h1@ <small style="font-size:16px;color:var(--muted)">· PAGE_VERSION</small></h1><a href="@otherfile@">@other@</a></header>
 <main>
   <div class="bar">
     <button id="connect">@connect@</button>
@@ -482,6 +482,7 @@ window.dm5cq = { parseDump, draw, drawCompare, records: () => records };
 </html>
 '''
 
+PAGE = PAGE.replace("PAGE_VERSION", "V0.2-DM5CQ-8")   # shown in the header: which page is open
 for lang, fn in (("de", "messungen.html"), ("en", "measurements.html")):
     L = dict(T[lang])
     out = PAGE
