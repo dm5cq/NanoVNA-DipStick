@@ -105,6 +105,8 @@ PORT 2 / THRU, RF CHECK, Ton, Halten in Tune Mode, Rufzeichen, Messungen speiche
 - **PC-Seite neu** (`tools/dm5cq/messungen.html` / `measurements.html`, erzeugt mit `make_pages.py`): feines Gitter, SWR-Zonen,
   2:1-Punkte und 2:1-Breite im Bild; Messungen **vergleichen**, **Bericht drucken / als PDF**, **Live-Ansicht** und **Bildschirmfoto**.
 
+**Version 7:** Am Gerät geprüft (HW 2.2, DM5CQ): alle Tests und Messungen GO.
+
 **Test-Checkliste und Kurzanleitung zum Ausdrucken (PDF):** `dm5cq/NanoVNA-F_DipStick-DM5CQ_Testcheckliste_DE.pdf`,
 englisch `dm5cq/NanoVNA-F_DipStick-DM5CQ_Test-Checklist_EN.pdf` (erzeugt mit `tools/dm5cq/guide/make_guide.py`).
 
