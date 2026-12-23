@@ -325,6 +325,7 @@ static void shell_run(void) {
   else if (sh_is(l, "dump", &a)) sh_cmd_dump(a);
 #ifdef DT_F1
   else if (sh_is(l, "logo", &a)) sh_cmd_logo(a);
+  else if (sh_is(l, "capture", &a)) dt_f1_capture(sh_out);   /* DM5CQ-7: a picture of the screen */
 #endif
   else { sh_puts(l); sh_puts("?\r\n"); }
   sh_len = 0; sh_ready = 0;

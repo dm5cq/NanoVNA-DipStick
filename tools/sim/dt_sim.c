@@ -162,16 +162,26 @@ static int dt_import_old_cal(void) { import_calls++; return 0; }
 // the original NanoVNA-F (DM5CQ fork): _spare holds Dim after
 static struct { uint8_t _reserved[4]; uint8_t _brightness; uint8_t _band_mode; uint8_t _spare; } config = {{0}, 70, 0, 0};
 static const uint8_t dt_dim_min[5] = {5, 10, 0, 1, 2};
-static int dt_dim_minutes(void) { return dt_dim_min[config._spare % 5]; }
+static int dt_dim_minutes(void) { return dt_dim_min[(config._spare & 0x3F) % 5]; }
 #ifndef SIM_CHARGING
 #define SIM_CHARGING 0
 #endif
 static int sim_charging = SIM_CHARGING;   // -DSIM_CHARGING=1: screenshots with the charge mark
 static int dt_charging(void) { return sim_charging; }
 #define DT_F1_BEEP_OFF (config._spare & 0x80)
+#define DT_F1_BEEP_PITCH (config._spare & 0x40)
 static char sim_call[12]; static int sim_logs, sim_beeps;
 int dt_f1_call_save(const char *s) { strncpy(sim_call, s, 11); return 1; }
-int dt_f1_log_add(const char *band, uint16_t saved_seq, float swr, uint32_t f_dip) { (void)band; (void)saved_seq; (void)swr; (void)f_dip; return ++sim_logs; }
+static uint16_t sim_log_saved[64]; static char sim_log_nm[64][14];
+int dt_f1_log_add(const char *band, uint16_t saved_seq, float swr, uint32_t f_dip) { (void)band; (void)swr; (void)f_dip;
+  ++sim_logs; if (sim_logs < 64) { sim_log_saved[sim_logs] = saved_seq; sim_log_nm[sim_logs][0] = 0; } return sim_logs; }
+static int sim_drift, sim_cal_done;
+void dt_f1_cal_done(void) { sim_cal_done++; sim_drift = 0; }
+int dt_f1_cal_drift(void) { return sim_drift; }
+int dt_f1_log_name(uint16_t seq, const char *s) { if (seq < 64) { strncpy(sim_log_nm[seq], s, 12); sim_log_nm[seq][12] = 0; } return 1; }
+const char *dt_f1_saved_name(uint16_t saved_seq) {
+  for (int i = sim_logs < 63 ? sim_logs : 63; i > 0; i--) if (sim_log_saved[i] == saved_seq) return sim_log_nm[i][0] ? sim_log_nm[i] : 0;
+  return 0; }
 void dt_f1_beep(uint32_t hz, uint32_t ms) { (void)hz; (void)ms; if (!DT_F1_BEEP_OFF) sim_beeps++; }
 int dt_f1_rfcheck(const char *rows[][2]) {
   static const char *const r[10][2] = {{"1 MHz", "REF 9120  PORT 7278"}, {"10 MHz", "REF 9050  PORT 7010"}, {"145 MHz", "REF 8800  PORT 6120"},
@@ -504,6 +514,11 @@ static void sim_flash_write(const void *buf) { memcpy(fake_flash, buf, DT_RESULT
 // Real firmware sources
 #include "../../vna_modules/dt_analyzer.c"
 #include "../../vna_modules/dt_ui.c"
+#ifdef DT_F1                      // DM5CQ: the bit means feet there (metres by default)
+#define SIM_FEET() (DT_CFG_FLAGS |= DT_FLAG_METRES)
+#else
+#define SIM_FEET() (DT_CFG_FLAGS &= ~DT_FLAG_METRES)
+#endif
 #undef main
 
 //------------------------------------------------------------------------------
@@ -877,9 +892,36 @@ static void dm5cq_tests(void) {
     expect("Tune Mode beeps at a new best SWR", sim_beeps > b);
     config._spare |= 0x80; b = sim_beeps; U.tune_best = 2.0f; loop_once();
     expect("no beep with Tune beep off", sim_beeps == b);
-    config._spare &= 0x7F; }
+    config._spare = (config._spare & 0x3F) | 0x40; b = sim_beeps; U.tune_best = 1.0f; loop_once(); loop_once();
+    expect("Pitch: a tone after every sweep, best or not", sim_beeps >= b + 2);
+    config._spare &= 0x3F; }
+  { uint8_t f = DT_CFG_FLAGS; DT_CFG_FLAGS &= ~DT_FLAG_METRES;   // DM5CQ-7: a fresh unit measures in metres
+    dt_go(V_MENU, M_CABLE); push(); dt_build_model(); expect("F1: Cable Check in metres by default", !M.cab_feet); DT_CFG_FLAGS = f; }
+  { // DM5CQ-7: RE-CAL when the temperature moved since the calibration
+    dt_go(V_CHECK, 0); loop_once(); sim_drift = 1; dt_render(); snap("f1_recal");
+    dt_build_model(); expect("status shows RE-CAL", M.cal == 1 && M.cal_drift); sim_drift = 0; }
+  { // DM5CQ-7: capture: the runs add up to the whole screen
+    static char cap[400000]; static unsigned cap_n; cap_n = 0;
+    void cap_out(const char *t, unsigned n) { if (cap_n + n < sizeof cap) { memcpy(cap + cap_n, t, n); cap_n += n; cap[cap_n] = 0; } }
+    dt_go(V_CHECK, 0); loop_once(); loop_once();
+    dt_f1_capture(cap_out);
+    char hdr[32]; snprintf(hdr, sizeof hdr, "capture %d %d\r\n", DT_DW, DT_DH);
+    long px = 0; const char *q = cap + strlen(hdr);
+    while (*q && *q != 'e') { if (*q == '\r' || *q == '\n') { q++; continue; }
+      unsigned c, r; if (sscanf(q, "%4x%2x", &c, &r) != 2) break; px += r + 1; q += 6; }
+    expect("capture: header and every pixel once", !strncmp(cap, hdr, strlen(hdr)) && px == (long)DT_DW * DT_DH && strstr(cap, "end"));
+    printf("    capture %u bytes\n", cap_n);
+  }
   dt_go(V_CHECK, 0); loop_once(); loop_once();
-  { int l = sim_logs; keyl("SAVE"); expect("SAVE also writes the measurement log", sim_logs == l + 1); }
+  { int l = sim_logs; keyl("SAVE"); expect("SAVE also writes the measurement log", sim_logs == l + 1);
+    expect_view(V_CALL, 0); dt_build_model(); expect("then asks for a name", !strcmp(M.title, "NAME THIS RESULT"));
+    snap("f1_name");
+    for (const char *c = "DIPOL-GARTEN"; *c; c++) call_tap(*c);
+    keyl("SAVE"); expect_view(V_SAVED, -1); dt_build_model();
+    expect("the saved list shows the name", strstr(M.items[U.sel].label, "DIPOL-GARTEN") != NULL);
+    snap("f1_saved_named");
+    dt_go(V_CHECK, 0); loop_once(); loop_once(); keyl("SAVE"); expect_view(V_CALL, 0);
+    keyl("SKIP"); expect_view(V_SAVED, -1); }
 }
 #endif
 static int dt_sim_fv2(void) {
@@ -931,7 +973,11 @@ static int dt_sim_fv2(void) {
   push(); dt_build_model(); expect("middle key steps MODE", U.view == V_CHECK && dt_mode == DT_MODE_CW);
   loop_once(); snap("fv2_check_mode_cw");
   dt_mode = DT_MODE_BAND; dt_mode_apply(); loop_once();
-  keyl("SAVE"); expect_view(V_SAVED, 0); expect("one result saved", dt_saved_count() == 1);
+  keyl("SAVE");
+#ifdef DT_F1
+  expect_view(V_CALL, 0); keyl("SKIP");               // DM5CQ-7: SAVE asks for a name first
+#endif
+  expect_view(V_SAVED, 0); expect("one result saved", dt_saved_count() == 1);
   snap("fv2_saved_list");
   push(); expect_view(V_CHECK, -1);
   res[0] = (typeof(res[0])){14.175e6, 52, 12}; loop_once(); loop_once();
@@ -1167,7 +1213,7 @@ static int dt_sim_fv2(void) {
   keyl("TABLE"); expect_view(V_CABLE_TBL, -1); snap("fv2_cable_table");
   push(); expect_view(V_CABLE, -1);
   dt_go(V_ADV, A_COAXT); push(); expect_view(V_COAXT, -1);
-  if (DT_CFG_FLAGS & DT_FLAG_METRES) DT_CFG_FLAGS &= ~DT_FLAG_METRES;
+  SIM_FEET();
   // the F V2 keys are not reversed on a value (issue #187): the right key, the jog's up, raises the length
 #ifdef DT_F1
   U.cx_len10 = 0; U.cx_lstep = 2; for (int i = 0; i < 5; i++) jog(-1); U.cx_lstep = 0;   // the F1 reverses the jog on values (#315)
@@ -2033,7 +2079,7 @@ int main(int argc, char **argv) {
   printf("11c. Coax Test\n");
   uint8_t cx_saved_view = U.view, cx_saved_theme = DT_CFG_THEME, cx_saved_flags = DT_CFG_FLAGS, cx_saved_band = DT_CFG_BAND;
   dt_go(V_ADV, A_COAXT); push(); expect_view(V_COAXT, -1); shot("coaxt_length");
-  if (DT_CFG_FLAGS & DT_FLAG_METRES) { DT_CFG_FLAGS &= ~DT_FLAG_METRES; }
+  SIM_FEET();
   U.cx_len10 = 0; U.cx_lstep = 2; for (int i = 0; i < 5; i++) jog(-1); U.cx_lstep = 0; jog(-1); jog(1);
   expect("Coax Test: length 50.0 ft", U.cx_len10 == 500); shot("coaxt_length_set");
   dt_build_model(); expect("Coax Test: BACK key on the length step (it goes to Advanced)", M.keys[0] && !strcmp(M.keys[0], "BACK"));

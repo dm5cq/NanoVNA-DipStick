@@ -28,6 +28,11 @@ void lcd_set_flip(bool flip);
 #define DT_FLAG_ITU0     0x04      // ITU region bit 0 (was Classic Mode; ignored legacy bit reused)
 #define DT_FLAG_IMPORTED 0x08      // stock-layout calibrations already looked for
 #define DT_FLAG_METRES   0x20      // Cable Check in metres (default feet)
+#ifdef DT_F1                         // DM5CQ: metres by default; the bit now means feet
+#define DT_IS_METRES     (!(DT_CFG_FLAGS & DT_FLAG_METRES))
+#else
+#define DT_IS_METRES     ((DT_CFG_FLAGS & DT_FLAG_METRES) != 0)
+#endif
 #define DT_FLAG_VF_CUSTOM 0x40     // Cable Check uses a typed velocity factor, not a coax in the list
 #define DT_FLAG_VF_B4    0x80      // custom VF hundredths, bit 4
 // Custom velocity factor is 0.00-0.99 (two digits). The config has no spare byte, so the
@@ -56,7 +61,12 @@ enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_C
 static void dt_call_open(void);
 static void dt_rfc_run(void);
 static void dt_touch_repeat(int k);
-static char dt_call_buf[12];                       // the call sign being typed
+static char dt_call_buf[14];                       // the call sign being typed (or a name, DM5CQ-7)
+static uint8_t dt_name_mode;                       // DM5CQ-7: 1 = the keyboard names a saved measurement
+static uint16_t dt_name_seq;                       // ... the log record it goes to
+static int8_t dt_name_slot;                        // ... and the saved result to show afterwards
+#define DT_KB_MAX (dt_name_mode ? 12 : 10)
+static void dt_name_done(int keep);                // DM5CQ-7, below
 static const char *dt_rfc_rows[10][2];             // RF check: label, value
 static uint8_t dt_rfc_n;
 #endif
@@ -69,7 +79,7 @@ static const struct { const char *name; float vf; } dt_coax[] = {
   // (SSB-Electronic, M&P). 16 at most: the choice is kept in 4 bits.
   {"RG-58", 0.66f}, {"RG-213", 0.66f}, {"Aircell 5", 0.82f}, {"Aircell 7", 0.85f},
   {"Ecoflex 10", 0.86f}, {"Ecoflex 10 Plus", 0.85f}, {"Ecoflex 15", 0.85f}, {"H155", 0.80f},
-  {"Hyperflex 10", 0.87f}, {"Aircom Plus", 0.85f}, {"RG-8X", 0.78f}, {"LMR-400", 0.85f},
+  {"Hyperflex 10", 0.87f}, {"Aircom Premium", 0.85f}, {"RG-8X", 0.78f}, {"LMR-400", 0.85f},
   {"LMR-240", 0.84f}, {"RG-174", 0.66f}, {"RG-316", 0.69f}, {"RG-59 (75)", 0.66f},
 #else
   {"RG-58", 0.66f}, {"RG-8X", 0.78f}, {"RG-213", 0.66f}, {"LMR-240", 0.84f},
@@ -77,6 +87,29 @@ static const struct { const char *name; float vf; } dt_coax[] = {
 #endif
 };
 _Static_assert(sizeof dt_coax / sizeof dt_coax[0] <= 16, "the coax choice is kept in 4 bits");
+#ifdef DT_F1
+// DM5CQ-7: datasheet loss, three points each (MHz, dB/100 m x 100), same order as dt_coax; 0 = no data.
+// SSB-Electronic data sheets (RG-58, RG-213, Aircell, Ecoflex, H155, Aircom Premium), Times Microwave
+// (LMR-400, LMR-240), a cable loss table (RG-174, RG-316). Between and beyond the points: straight lines over
+// the square root of the frequency (skin effect), which keeps libm's pow and log out of the program.
+static const uint16_t dt_coax_spec[][6] = {
+  {10, 500, 100, 1700, 500, 3900}, {10, 200, 100, 700, 500, 1700}, {10, 293, 144, 1133, 432, 1999},
+  {10, 220, 144, 760, 432, 1360}, {10, 120, 144, 490, 432, 890}, {10, 114, 144, 466, 432, 846},
+  {10, 86, 144, 340, 432, 610}, {10, 320, 144, 1055, 432, 1870}, {0}, {30, 120, 144, 390, 432, 722},
+  {0}, {30, 220, 150, 500, 450, 890}, {30, 440, 150, 990, 450, 1730}, {30, 1760, 150, 3300, 450, 5790},
+  {30, 1380, 100, 2530, 450, 5500}, {0},
+};
+_Static_assert(sizeof dt_coax_spec / sizeof dt_coax_spec[0] == sizeof dt_coax / sizeof dt_coax[0], "a datasheet row for each coax");
+// dB per 100 m at f_mhz, or -1 if there is no data for this coax
+static float dt_coax_db100(int ci, float f_mhz) {
+  const uint16_t *s = dt_coax_spec[ci];
+  if (!s[0]) return -1.0f;
+  int k = f_mhz <= s[2] ? 0 : 2;                   // the segment: first two points, or last two
+  float f0 = s[k], f1 = s[k + 2], a0 = s[k + 1] / 100.0f, a1 = s[k + 3] / 100.0f;
+  float r0 = sqrtf(f0), r1 = sqrtf(f1);
+  return a0 + (a1 - a0) * (sqrtf(f_mhz) - r0) / (r1 - r0);
+}
+#endif
 #define DT_COAX_COUNT ((int)(sizeof dt_coax / sizeof dt_coax[0]))
 #define DT_VF_MIN 30                 // custom velocity factor: 0.30 or more (real coax is about 0.60-0.95)
 static int dt_vf_on(void) { return (DT_CFG_FLAGS & DT_FLAG_VF_CUSTOM) != 0; }
@@ -125,7 +158,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V0.2-DM5CQ-6"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
+#define DT_FV2_VERSION "V0.2-DM5CQ-7"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -802,6 +835,9 @@ static const char *dt_help_text(uint8_t view) {
                           "Push the jog or tap MODE for the next mode. Roll the jog to nudge the TARGET, or tap it to type an exact frequency; RESET there puts it back.\n"
 #endif
                           "#TRIMMING\nSHORTEN: the dip is below your target, so the antenna is too long. LENGTHEN: it is too short.\n"
+#ifdef DT_F1
+                          "\"dipole ~9 cm\" is the change to the whole length of a half-wave dipole (both legs together); for a quarter-wave vertical take half.\n"
+#endif
                           "#KEYS\nThe arrows step bands, BAND opens the list, SAVE keeps the result to compare later.";
   case V_MULTI:    return "#MULTI-BAND SCAN\nSweeps every band of a group, one at a time, and shows the best SWR and its frequency in each. Good for fan dipoles, EFHWs and verticals.\nGROUP picks HF, VHF/UHF, LoRa or other services. Select a band to open it in Antenna Check.";
   case V_COAXT:    return "#COAX TEST\nMeasures a cable's impedance (Z0) and, if you know its real length, its velocity factor (VF). Handy for unmarked coax and home-made lines.\n"
@@ -893,6 +929,9 @@ static void dt_build_model(void) {
   M.battery = dt_battery_pct();
 #ifdef DT_F1
   M.charging = (uint8_t)dt_charging();
+  M.bat_low = M.battery >= 0 && M.battery < 15 && !M.charging;
+  M.cal_drift = (uint8_t)dt_f1_cal_drift();
+  M.bandplan = dt_itu == DT_ITU_R1;
 #endif
   M.cal = -1;
   M.sel = U.sel;
@@ -1232,7 +1271,7 @@ static void dt_build_model(void) {
       if (m) { char *e = dt_fmt_uint(dim, m); memcpy(e, " min", 5); } else memcpy(dim, "Never", 6);
       M.items[S_DIM].label = "Dim after";           M.items[S_DIM].value = dim; }
     M.items[S_CALL].label = "Call sign";            M.items[S_CALL].value = dt_owner[0] ? dt_owner : "none";
-    M.items[S_BEEP].label = "Tune beep";            M.items[S_BEEP].value = DT_F1_BEEP_OFF ? "Off" : "On";
+    M.items[S_BEEP].label = "Tune beep";            M.items[S_BEEP].value = DT_F1_BEEP_OFF ? "Off" : DT_F1_BEEP_PITCH ? "Pitch" : "Best";
     M.items[S_RFC].label = "RF check";              M.items[S_RFC].value = "receiver";
 #endif
     M.items[S_ABOUT].label = "About";
@@ -1246,7 +1285,7 @@ static void dt_build_model(void) {
 #ifdef DT_F1
            : U.sel == S_DIM ? "The screen dims after this long without a key or touch. The first press only wakes it."
            : U.sel == S_CALL ? "Shown big when the unit starts and on the main menu, and kept with each saved measurement."
-           : U.sel == S_BEEP ? "Tune Mode beeps each time the SWR reaches a new best: tune without looking at the screen."
+           : U.sel == S_BEEP ? "Best: a beep at each new best SWR. Pitch: a tone after every sweep, the higher the better the SWR. Tune without looking at the screen."
            : U.sel == S_RFC ? "Raw receiver levels from 1 MHz to 1296 MHz. Try it with PORT 1 open and with a 50 " OHM " load."
 #endif
            : U.sel == S_TOUCH ? "Use the stylus or a fingernail, not a fingertip. A fingertip gives a rough calibration, and taps then land a little off."
@@ -1493,7 +1532,11 @@ static void dt_build_model(void) {
     M.cab_flags = U.cab.flags;
     M.cab_len = DT_C_MPS * vf * U.cab.delay / 2;
     M.cab_vf = vf; M.cab_coax = cname;
-    M.cab_feet = !(DT_CFG_FLAGS & DT_FLAG_METRES);
+#ifdef DT_F1
+    { float d = (!U.cab_pick && !U.vf_edit && dt_vf_on()) ? -1.0f : dt_coax_db100(ci, 146.0f);
+      M.cab_spec = d >= 0 && M.cab_len > 0 ? d * M.cab_len / 100.0f : -1.0f; }   // DM5CQ-7: datasheet loss for this length
+#endif
+    M.cab_feet = !DT_IS_METRES;
     M.cab_loss_hf = U.cab_loss_hf; M.cab_loss_vhf = U.cab_loss_vhf;
     if (U.cab_band >= 0 && U.cab_loss_band >= 0) {
       M.cab_band = dt_bands[U.cab_band].name; M.cab_loss_band = U.cab_loss_band;
@@ -1514,7 +1557,7 @@ static void dt_build_model(void) {
   }
   case V_COAXT: {
     static char len[12], stepv[12];
-    bool feet = !(DT_CFG_FLAGS & DT_FLAG_METRES);
+    bool feet = !DT_IS_METRES;
     M.screen = DT_SCR_COAXT; M.title = "COAX TEST";
     M.cx_step = U.cx_step; M.cx_busy = U.cx_busy;
     M.cx_unit = feet ? "ft" : "m";
@@ -1540,7 +1583,7 @@ static void dt_build_model(void) {
     static char txt[DT_LOSS_TBL][32];
     float vf_now = dt_vf_on() ? dt_vf_hh() / 100.0f : dt_coax[DT_COAX_IDX].vf;
     float len = DT_C_MPS * vf_now * U.cab.delay / 2;
-    bool feet = !(DT_CFG_FLAGS & DT_FLAG_METRES);
+    bool feet = !DT_IS_METRES;
     bool ok = (U.cab.flags & DT_CABLE_VALID) && !(U.cab.flags & DT_CABLE_LOADED) && !(U.cab.flags & DT_CABLE_ALIAS) && len > 0.5f;
     M.screen = DT_SCR_LIST; M.title = "CABLE LOSS";
     for (int i = 0; i < DT_LOSS_TBL; i++) {
@@ -1561,9 +1604,9 @@ static void dt_build_model(void) {
   }
 #ifdef DT_F1
   case V_CALL:
-    M.screen = DT_SCR_KEYPAD; M.title = "CALL SIGN"; M.kp_alpha = 1;
+    M.screen = DT_SCR_KEYPAD; M.title = dt_name_mode ? "NAME THIS RESULT" : "CALL SIGN"; M.kp_alpha = dt_name_mode ? 2 : 1;
     M.kp_text = dt_call_buf;
-    dt_set_keys("BACK", "CLEAR", "SAVE", NULL);
+    dt_set_keys(dt_name_mode ? "SKIP" : "BACK", "CLEAR", "SAVE", NULL);
     break;
   case V_RFC:
     M.screen = DT_SCR_LIST; M.title = "RF CHECK"; M.sel = 255;
@@ -1617,19 +1660,25 @@ static void dt_build_model(void) {
   }
 #endif
   case V_SAVED: {
-    static char lbl[DT_SAVED_MAX][20];      // "#65535  GMRS/FRS": 16 and the end
+    static char lbl[DT_SAVED_MAX][22];      // "#65535  GMRS/FRS": 16 and the end; F1: a 12-letter name
     int n = dt_saved_count();
     M.screen = DT_SCR_LIST; M.title = "SAVED RESULTS";
     for (int i = 0; i < n; i++) {
       const dt_saved_t *r = &DT_SAVED_AREA[i];
       char *p = lbl[i]; *p++ = '#'; p = dt_fmt_uint(p, r->seq); *p++ = ' '; *p++ = ' ';
       strcpy(p, dt_bands[dt_saved_index(r)].name);
+#ifdef DT_F1
+      { const char *nm = dt_f1_saved_name(r->seq); if (nm) strcpy(lbl[i] + (p - lbl[i]), nm); }   // DM5CQ-7: its name, if typed
+#endif
       M.items[i].label = lbl[i];
       dt_saved_text(dt_multi_txt[i], r);
       M.items[i].value = dt_multi_txt[i];
       M.items[i].stars = dt_stars(r->swr100 / 100.0f);
       M.items[i].value_good = r->swr100 <= 150;
       M.items[i].value_warn = r->swr100 > 200;
+#ifdef DT_F1
+      M.items[i].swr_txt = r->swr100 ? r->swr100 : 100;   // DM5CQ: green / blue / orange / red as everywhere
+#endif
     }
     M.n_items = n;
     M.note = n ? "COMPARE lays the saved curve under a live sweep of the same band. The newest 10 are kept."
@@ -1670,6 +1719,9 @@ static void dt_flush(int y, int h, const uint16_t *buf) {
 #else
 #define DT_CCM
 #endif
+#ifdef DT_F1
+static dt_flush_t dt_render_flush;                 // DM5CQ-7: the screen, or a capture for the PC
+#endif
 static void dt_render(void) {
   // DipStick's own drawing memory. (It used to borrow the classic plot's
   // trace_index, but that shrinks with the point count: about 4 KB at 201.)
@@ -1682,7 +1734,11 @@ static void dt_render(void) {
   DT_STEP(" model ok scr%d stars%d", M.screen, M.stars);
   dt_screen_build(&M);
   DT_STEP(" built %d prims ovf%d", dt_gfx_prim_count(), dt_gfx_overflow());
+#ifdef DT_F1
+  dt_gfx_render(0, DT_H, spi_buffer, SPI_BUFFER_SIZE, dt_render_flush ? dt_render_flush : dt_flush);
+#else
   dt_gfx_render(0, DT_H, spi_buffer, SPI_BUFFER_SIZE, dt_flush);
+#endif
   DT_STEP(" rendered");
 #ifdef DT_DEBUG
   dt_dbg_renders++;
@@ -1690,6 +1746,42 @@ static void dt_render(void) {
 #endif
   U.dirty = false;
 }
+
+#ifdef DT_F1
+// DM5CQ-7: "capture": the screen as it would be without the PC page on it, run-length coded in hex:
+// "capture <w> <h>", then runs of 6 hex digits (RGB565 colour, count - 1), 64 to a line, then "end".
+static void (*dt_cap_out)(const char *, unsigned);
+static uint16_t dt_cap_col, dt_cap_run, dt_cap_n;
+static void dt_cap_emit(void) {
+  static const char hx[] = "0123456789ABCDEF";
+  char b[8]; unsigned c = dt_cap_col, r = dt_cap_run - 1u;
+  b[0] = hx[c >> 12]; b[1] = hx[(c >> 8) & 15]; b[2] = hx[(c >> 4) & 15]; b[3] = hx[c & 15];
+  b[4] = hx[r >> 4]; b[5] = hx[r & 15]; b[6] = '\r'; b[7] = '\n';
+  dt_cap_out(b, ++dt_cap_n % 64 ? 6u : 8u);
+}
+static void dt_cap_flush(int y, int h, const uint16_t *buf) {
+  (void)y;
+  for (int i = 0; i < DT_DW * h; i++) {
+    uint16_t c = (uint16_t)((buf[i] >> 8) | (buf[i] << 8));   // spi_buffer holds the bytes swapped for the panel
+    if (dt_cap_run && c == dt_cap_col && dt_cap_run < 256) dt_cap_run++;
+    else { if (dt_cap_run) dt_cap_emit(); dt_cap_col = c; dt_cap_run = 1; }
+  }
+}
+void dt_f1_capture(void (*out)(const char *, unsigned)) {
+  uint8_t v = U.view, s = U.sel;
+  if (dt_pc.active) { U.view = dt_pc.view; U.sel = dt_pc.sel; }
+  dt_cap_out = out; dt_cap_run = 0; dt_cap_n = 0;
+  char b[32] = "capture ";
+  char *p = dt_fmt_uint(b + 8, DT_DW); *p++ = ' '; p = dt_fmt_uint(p, DT_DH); *p++ = '\r'; *p++ = '\n';
+  out(b, (unsigned)(p - b));
+  dt_render_flush = dt_cap_flush;
+  dt_render();
+  dt_render_flush = 0;
+  if (dt_cap_run) dt_cap_emit();
+  out("\r\nend\r\n", 7);
+  U.view = v; U.sel = s; U.dirty = true;
+}
+#endif
 
 bool dt_ui_draw(uint16_t redraw) {
 #ifdef DT_DEBUG
@@ -1709,6 +1801,13 @@ bool dt_ui_draw(uint16_t redraw) {
     dt_analyze(&U.res);
     U.have = true;
     if (U.view == V_CHECK || U.view == V_CHART) U.dirty = true;
+#ifdef DT_F1
+    { // DM5CQ-7: one tone when the battery falls under 15 % (again only after it was back over 18 %)
+      static uint8_t warned; int8_t b = dt_battery_pct();
+      if (b >= 0 && b < 15 && !dt_charging()) { if (!warned) { warned = 1; dt_f1_beep(880, 300); U.dirty = true; } }
+      else if (b >= 18 || dt_charging()) warned = 0;
+    }
+#endif
     // Save the band picked with the arrows once it has stayed for 5 s, so
     // stepping through several bands is one flash write, not one per press
     if (U.band_save && dt_band >= 0 && chVTGetSystemTimeX() - U.band_time >= MS2ST(5000)) {
@@ -1719,7 +1818,10 @@ bool dt_ui_draw(uint16_t redraw) {
       dt_tune_read(&U.tune_swr, &U.tune_r, &U.tune_x);
 #ifdef DT_F1
       // DM5CQ fork: a short beep at each new best SWR (below 3), so a tuner can be set by ear
-      if (U.tune_swr < 3.0f && U.tune_best && U.tune_swr < U.tune_best - 0.005f) dt_f1_beep(2400, 40);
+      if (DT_F1_BEEP_PITCH) {   // DM5CQ-7: SWR 1 -> 2500 Hz, 3 and over -> 300 Hz
+        float s = U.tune_swr < 1.0f ? 1.0f : U.tune_swr > 3.0f ? 3.0f : U.tune_swr;
+        dt_f1_beep((uint32_t)(2500.0f - (s - 1.0f) * 1100.0f), 50);
+      } else if (U.tune_swr < 3.0f && U.tune_best && U.tune_swr < U.tune_best - 0.005f) dt_f1_beep(2400, 40);
 #endif
       if (U.tune_swr < 50.0f && (!U.tune_best || U.tune_swr < U.tune_best)) U.tune_best = U.tune_swr;
       U.tune_have = 1;
@@ -1986,6 +2088,9 @@ static void dt_cal_advance(void) {
   for (int id = 0; id < SAVEAREA_MAX && !U.cal_save_bad; id++)
     if (id != slot && (U.cal_inner >> id & 1)) caldata_clear(id);
   U.cal_inner = 0;
+#endif
+#ifdef DT_F1
+  if (!U.cal_save_bad) dt_f1_cal_done();           // DM5CQ-7: the temperature this calibration was made at
 #endif
 #ifdef DT_S21
   // PORT 2: the THRU step comes next, and may be skipped. The calibration is complete and saved
@@ -2733,7 +2838,7 @@ static const int16_t dt_cx_steps[3] = {1, 10, 100};   // 0.1, 1, 10 ft or m
 
 static float dt_cx_len_m(void) {
   float v = U.cx_len10 / 10.0f;
-  return (DT_CFG_FLAGS & DT_FLAG_METRES) ? v : v / 3.28084f;
+  return DT_IS_METRES ? v : v / 3.28084f;
 }
 static void dt_cx_restore(void) {
   U.cx_busy = 0;
@@ -2818,7 +2923,7 @@ static void dt_back(void) {
     case V_CAL_DONE:  dt_go(V_MENU, M_CHECK); break;
     case V_SETTINGS:  dt_go(V_MENU, M_SETTINGS); break;
 #ifdef DT_F1
-    case V_CALL:      dt_go(V_SETTINGS, S_CALL); break;
+    case V_CALL:      if (dt_name_mode) dt_name_done(0); else dt_go(V_SETTINGS, S_CALL); break;
     case V_RFC:       dt_go(V_SETTINGS, S_RFC); break;
 #endif
     case V_ABOUT:     dt_go(V_SETTINGS, S_ABOUT); break;
@@ -3313,8 +3418,11 @@ static void dt_select(void) {
 #endif
                      break;
 #ifdef DT_F1
-      case S_DIM:    config._spare = (uint8_t)((config._spare & 0x80) | ((config._spare & 0x7F) + 1) % 5); break;   // 5, 10, never, 1, 2 min
-      case S_BEEP:   config._spare ^= 0x80; if (!DT_F1_BEEP_OFF) dt_f1_beep(2000, 60); break;
+      case S_DIM:    config._spare = (uint8_t)((config._spare & 0xC0) | ((config._spare & 0x3F) + 1) % 5); break;   // 5, 10, never, 1, 2 min
+      case S_BEEP:   // DM5CQ-7: Best -> Pitch -> Off -> Best
+        config._spare = (uint8_t)((config._spare & 0x3F) | (DT_F1_BEEP_OFF ? 0 : DT_F1_BEEP_PITCH ? 0x80 : 0x40));
+        if (!DT_F1_BEEP_OFF) dt_f1_beep(2000, 60);
+        break;
       case S_CALL:   dt_call_open(); return;
       case S_RFC:    dt_rfc_run(); dt_go(V_RFC, 0); return;
 #endif
@@ -3348,7 +3456,7 @@ static void dt_select(void) {
     break;
   case V_ABOUT: dt_back(); break;
 #ifdef DT_F1
-  case V_CALL:  dt_f1_call_save(dt_call_buf); dt_back(); break;   // jog push: SAVE
+  case V_CALL:  if (dt_name_mode) dt_name_done(1); else { dt_f1_call_save(dt_call_buf); dt_back(); } break;   // jog push: SAVE
   case V_RFC:   dt_rfc_run(); U.dirty = true; break;               // jog push: REDO
 #endif
   case V_SAVED: dt_saved_compare(U.sel); break;
@@ -3472,7 +3580,11 @@ static void dt_key(int k) {
         int i = dt_saved_add();
 #ifdef DT_F1
         // DM5CQ fork: the whole sweep goes to the measurement log as well, for the PC (dm5cq_f1.c)
-        if (i >= 0) dt_f1_log_add(dt_bands[dt_band].name, DT_SAVED_AREA[i].seq, U.res.swr, U.res.f_dip);
+        int ls = i >= 0 ? dt_f1_log_add(dt_bands[dt_band].name, DT_SAVED_AREA[i].seq, U.res.swr, U.res.f_dip) : 0;
+        if (ls > 0) {                               // DM5CQ-7: give it a name (or SKIP)
+          U.del_armed = 0; dt_name_mode = 1; dt_name_seq = (uint16_t)ls; dt_name_slot = (int8_t)i;
+          dt_call_buf[0] = 0; dt_go(V_CALL, 0); break;
+        }
 #endif
         if (i >= 0) { U.del_armed = 0; dt_go(V_SAVED, i); }
       }
@@ -3537,9 +3649,9 @@ static void dt_key(int k) {
     break;
 #ifdef DT_F1
   case V_CALL:                                     // BACK, CLEAR, SAVE
-    if (k == 0) dt_back();
+    if (k == 0) { if (dt_name_mode) dt_name_done(0); else dt_back(); }
     if (k == 1) { dt_call_buf[0] = 0; U.dirty = true; }
-    if (k == 2) { dt_f1_call_save(dt_call_buf); dt_back(); }
+    if (k == 2) { if (dt_name_mode) dt_name_done(1); else { dt_f1_call_save(dt_call_buf); dt_back(); } }
     break;
   case V_RFC:                                      // BACK, REDO
     if (k == 0) dt_back();
@@ -3660,7 +3772,7 @@ static void dt_key(int k) {
       if (k == 1) {                                // units: keep the length the same
         float lm = dt_cx_len_m();
         DT_CFG_FLAGS ^= DT_FLAG_METRES; dt_save_config();
-        float v = (DT_CFG_FLAGS & DT_FLAG_METRES) ? lm : lm * 3.28084f;
+        float v = DT_IS_METRES ? lm : lm * 3.28084f;
         U.cx_len10 = (int16_t)(v * 10.0f + 0.5f);
         U.dirty = true;
       }
@@ -3696,7 +3808,14 @@ static void dt_help_open(void) {
 }
 
 #ifdef DT_F1
+static void dt_name_done(int keep) {               // DM5CQ-7: SAVE or SKIP the name, then the saved list
+  if (keep && dt_call_buf[0]) dt_f1_log_name(dt_name_seq, dt_call_buf);
+  dt_name_mode = 0;
+  int n = dt_saved_count();
+  dt_go(V_SAVED, dt_name_slot >= 0 && dt_name_slot < n ? dt_name_slot : n ? n - 1 : 0);
+}
 static void dt_call_open(void) {
+  dt_name_mode = 0;
   strncpy(dt_call_buf, dt_owner, sizeof dt_call_buf - 1);
   dt_call_buf[sizeof dt_call_buf - 1] = 0;
   if (strlen(dt_call_buf) > 10) dt_call_buf[10] = 0;
@@ -3810,7 +3929,7 @@ static void dt_touch(int lx, int ly) {
     char c = dt_kp_alpha_at(x, y);
     int n = (int)strlen(dt_call_buf);
     if (c == '<') { if (n) dt_call_buf[n - 1] = 0; }
-    else if (c && n < 10) { dt_call_buf[n] = c; dt_call_buf[n + 1] = 0; }
+    else if (c && n < DT_KB_MAX) { dt_call_buf[n] = c; dt_call_buf[n + 1] = 0; }
     if (c) U.dirty = true;
   }
 #endif

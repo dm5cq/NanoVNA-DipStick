@@ -912,11 +912,16 @@ static int dt_charging(void) {
 // Dim after a while without a key or a touch: 1, 2, 5, 10 minutes or never; stored in config._spare
 // as steps after the default (0 = 5 minutes), so an old record means 5 minutes
 static const uint8_t dt_dim_min[5] = {5, 10, 0, 1, 2};
-static int dt_dim_minutes(void) { return dt_dim_min[(config._spare & 0x7F) % 5]; }
+static int dt_dim_minutes(void) { return dt_dim_min[(config._spare & 0x3F) % 5]; }
 #define DT_F1_BEEP_OFF (config._spare & 0x80)       // Tune beep off (bit 7 of the same byte)
+#define DT_F1_BEEP_PITCH (config._spare & 0x40)     // DM5CQ-7: Tune beep as a pitch that rises as the SWR falls (bit 6)
 // NANOVNA_F/dm5cq_f1.c, after dt_ui.c
 int  dt_f1_call_save(const char *s);
 int  dt_f1_log_add(const char *band, uint16_t saved_seq, float swr, uint32_t f_dip);
+int  dt_f1_log_name(uint16_t seq, const char *s);
+void dt_f1_cal_done(void);
+int  dt_f1_cal_drift(void);
+const char *dt_f1_saved_name(uint16_t saved_seq);
 void dt_f1_beep(uint32_t hz, uint32_t ms);
 int  dt_f1_rfcheck(const char *rows[][2]);
 int  dt_f1_logo_draw(int y0);

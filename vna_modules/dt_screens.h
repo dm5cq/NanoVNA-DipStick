@@ -124,6 +124,7 @@ typedef struct {
   uint8_t stars;         // 1-5: star rating drawn left of the value, 0 none
 #ifdef DT_F1
   uint16_t swr100;       // DM5CQ: an SWR x 100 for this row: the value takes its SWR colour (0 none)
+  uint16_t swr_txt;      // DM5CQ: same, but the value keeps its small font and stars (Saved Results)
 #endif
 } dt_item_t;
 
@@ -137,6 +138,9 @@ typedef struct {
   uint8_t z75;                 // 75 ohm reference in use
   int8_t battery;              // percent, -1 unknown
   uint8_t charging;            // DM5CQ (original NanoVNA-F): charger or USB in, shown as "+" after the percent
+  uint8_t cal_drift;     // DM5CQ-7: the temperature moved 10 C since the calibration: "RE-CAL"
+  uint8_t bat_low;       // DM5CQ-7: battery under 15 % and not charging
+  uint8_t bandplan;      // DM5CQ-7: draw the Region 1 band plan strip
   // keys along the bottom (up to 5, last one is the main action); NULL = unused.
   // DT_KEY_DOWN / DT_KEY_UP draw as a triangle instead of text.
   const char *keys[5];
@@ -179,6 +183,7 @@ typedef struct {
   float cab_len;               // metres
   float cab_vf;
   const char *cab_coax;
+  float cab_spec;              // DM5CQ-7: the datasheet's loss at 146 MHz for the measured length, dB (-1 none)
   float cab_loss_hf, cab_loss_vhf;   // dB one way at 28 and 146 MHz, < 0 = not measured
   const char *cab_band;        // band in use, for the "LOSS ON" row (NULL: none or not measured)
   float cab_loss_band;

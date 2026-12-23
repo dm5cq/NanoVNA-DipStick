@@ -94,10 +94,10 @@ void lcd_blit_swapped(int x, int y, int w, int h, const uint16_t *px);
 #define FLASH2_SIZE   0xD000u
 #elif defined(DT_F1)
 /* The original NanoVNA-F, DM5CQ fork: as Rev.C, plus 22 KB for the call sign and the measurement log
-   and 64 KB for the start picture (NANOVNA_F/dm5cq_f1.c), to 0x0805C800. The stock firmware's settings
-   are at 0x08078000. */
+   and 64 KB for the start picture (NANOVNA_F/dm5cq_f1.c), to 0x0805C800; from DM5CQ-7 the log with 50
+   records lies after the picture, to 0x08069000. The stock firmware's settings are at 0x08078000. */
 #define FLASH2_BASE   0x0803C000u
-#define FLASH2_SIZE   0x20800u
+#define FLASH2_SIZE   0x2D000u
 #elif defined(DT_FV2_REVC)
 #define FLASH2_BASE   0x0803C000u       /* no second bank: the space after the program (see link_revc.ld) */
 #define FLASH2_SIZE   0xB000u           /* just what dipstick.c uses; the stock settings start at 0x08048000 */

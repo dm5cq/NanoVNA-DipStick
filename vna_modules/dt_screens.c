@@ -194,6 +194,12 @@ static void status_bar(const dt_model_t *m) {
     if (m->charging) { e[1] = '+'; e[2] = 0; }
     w = dt_text_width(&dt_font_small, buf) + 12;
     r -= w;
+#ifdef DT_F1
+    if (m->bat_low) {                              // DM5CQ-7: low battery, white on red
+      dt_rect(r + 1, 0, w - 1, h - 1, DT_RGB(200, 20, 20));
+      dt_text(r + 6, 5, &dt_font_small, DT_RGB(255, 255, 255), DT_LEFT, dt_strdup(buf));
+    } else
+#endif
     dt_text(r + 6, 5, &dt_font_small, m->charging ? T->good : T->text, DT_LEFT, dt_strdup(buf));
     dt_vline(r, 0, h, 1, T->border);
   }
@@ -205,9 +211,15 @@ static void status_bar(const dt_model_t *m) {
   }
   if (m->cal >= 0) {
     const char *s = m->cal == 2 ? "STARTER" : m->cal ? "CAL OK" : "NO CAL";
+#ifdef DT_F1
+    if (m->cal == 1 && m->cal_drift) s = "RE-CAL";   // DM5CQ-7: 10 C warmer or colder than at calibration
+    int cal_ok = m->cal == 1 && !m->cal_drift;
+#else
+    int cal_ok = m->cal == 1;
+#endif
     w = dt_text_width(&dt_font_small, s) + 12;
     r -= w;
-    dt_text(r + 6, 5, &dt_font_small, m->cal == 1 ? T->text : T->warn, DT_LEFT, s);
+    dt_text(r + 6, 5, &dt_font_small, cal_ok ? T->text : T->warn, DT_LEFT, s);
     dt_vline(r, 0, h, 1, T->border);
   }
   if (m->band) {
@@ -512,6 +524,7 @@ static void build_list(const dt_model_t *m, int row_h) {
       }
 #endif
 #ifdef DT_F1
+      if (it->swr_txt) vc = swr_col(it->swr_txt / 100.0f);   // DM5CQ: Saved Results in the SWR colours too
       if (it->swr100) {                                 // DM5CQ: multi-band scan, bigger and in the SWR colour
         vc = swr_col(it->swr100 / 100.0f);
         dt_text(r, y + (row_h - dt_font_body.height) / 2, &dt_font_body, vc, DT_RIGHT, it->value);
@@ -567,12 +580,54 @@ static void build_owner(const dt_model_t *m) { (void)m; }
 #define G_W 296
 #define G_H 92
 
+#ifdef DT_F1
+// DM5CQ-7: the IARU Region 1 band plan (as DL and OE use it), simplified to CW, digital, SSB, FM and
+// satellite segments, in kHz. Drawn as a strip at the top of the Antenna Check graph.
+enum { BP_CW, BP_DIG, BP_SSB, BP_FM, BP_SAT };
+static const struct { uint32_t lo, hi; uint8_t mode; } dt_bandplan[] = {
+  {1810, 1838, BP_CW}, {1838, 1840, BP_DIG}, {1840, 2000, BP_SSB},
+  {3500, 3570, BP_CW}, {3570, 3600, BP_DIG}, {3600, 3800, BP_SSB},
+  {5351, 5354, BP_CW}, {5354, 5367, BP_SSB},
+  {7000, 7040, BP_CW}, {7040, 7060, BP_DIG}, {7060, 7200, BP_SSB},
+  {10100, 10130, BP_CW}, {10130, 10150, BP_DIG},
+  {14000, 14070, BP_CW}, {14070, 14099, BP_DIG}, {14101, 14350, BP_SSB},
+  {18068, 18095, BP_CW}, {18095, 18111, BP_DIG}, {18111, 18168, BP_SSB},
+  {21000, 21070, BP_CW}, {21070, 21151, BP_DIG}, {21151, 21450, BP_SSB},
+  {24890, 24915, BP_CW}, {24915, 24940, BP_DIG}, {24940, 24990, BP_SSB},
+  {28000, 28070, BP_CW}, {28070, 28320, BP_DIG}, {28320, 29200, BP_SSB}, {29200, 29510, BP_SAT}, {29510, 29700, BP_FM},
+  {50000, 50100, BP_CW}, {50100, 50500, BP_SSB}, {50500, 52000, BP_FM},
+  {70000, 70100, BP_CW}, {70100, 70250, BP_SSB}, {70250, 70500, BP_FM},
+  {144000, 144150, BP_CW}, {144150, 144400, BP_SSB}, {144500, 144990, BP_DIG}, {145000, 145800, BP_FM}, {145800, 146000, BP_SAT},
+  {430000, 432000, BP_FM}, {432000, 432100, BP_CW}, {432100, 432400, BP_SSB}, {433000, 435000, BP_FM},
+  {435000, 438000, BP_SAT}, {438000, 440000, BP_FM},
+  {1296000, 1296150, BP_CW}, {1296150, 1296800, BP_SSB}, {1297000, 1298000, BP_FM},
+};
+static void bandplan_strip(const dt_model_t *m, int x0, int y, int w, int h);
+#endif
 static int graph_x(const dt_model_t *m, uint32_t f) {
   if (m->f1 <= m->f0) return G_X;
   if (f < m->f0) f = m->f0;
   if (f > m->f1) f = m->f1;
   return G_X + (int)((float)(f - m->f0) * G_W / (float)(m->f1 - m->f0));
 }
+#ifdef DT_F1
+static void bandplan_strip(const dt_model_t *m, int x0, int y, int w, int h) {
+  static const char *const nm[] = {"CW", "DIGI", "SSB", "FM", "SAT"};
+  static const dt_color_t col[] = {DT_RGB(120, 80, 200), DT_RGB(190, 140, 0), DT_RGB(0, 130, 160), DT_RGB(170, 50, 110), DT_RGB(95, 95, 95)};
+  uint32_t f0 = m->f0 / 1000u, f1 = m->f1 / 1000u;
+  for (unsigned i = 0; i < sizeof dt_bandplan / sizeof dt_bandplan[0]; i++) {
+    uint32_t lo = dt_bandplan[i].lo, hi = dt_bandplan[i].hi;
+    if (hi <= f0 || lo >= f1) continue;
+    int a = graph_x(m, (lo < f0 ? f0 : lo) * 1000u), b = graph_x(m, (hi > f1 ? f1 : hi) * 1000u);
+    if (a < x0) a = x0;
+    if (b > x0 + w) b = x0 + w;
+    if (b - a < 2) continue;
+    dt_rect(a, y, b - a - 1, h, col[dt_bandplan[i].mode]);
+    const char *t = nm[dt_bandplan[i].mode];
+    if (dt_text_width(&dt_font_small, t) + 4 <= b - a) dt_text((a + b) / 2, y + 1, &dt_font_small, DT_RGB(255, 255, 255), DT_CENTER, t);
+  }
+}
+#endif
 
 // No calibration covers what is measured: Antenna Check and Tune Mode show the number in gray and
 // say NO CAL where the verdict (GOOD, OK, HIGH) would be, and Tune's meter bar is gray too. Such a
@@ -729,8 +784,19 @@ static void build_check(const dt_model_t *m) {
     } else if (dir) {
       uint32_t diff = m->f_dip > m->target ? m->f_dip - m->target : m->target - m->f_dip;
       char *p = cat(b2, "dip is "); dt_fmt_freq(p, diff);
+#ifdef DT_F1
+      // DM5CQ-7: the change in cm for a half-wave dipole (whole length 143 / f in MHz metres); a quarter-wave vertical is half that
+      p = dt_fmt_freq(b2, diff); cat(p, dir < 0 ? " below" : " above");
+      dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
+      float cm = 14300.0f / ((float)m->target / 1e6f) * pct / 100.0f;
+      char *q = cat(b2, "dipole ~");
+      q = cm < 10.0f ? dt_fmt_fixed(q, cm, 1) : dt_fmt_uint(q, (uint32_t)(cm + 0.5f));
+      cat(q, " cm");
+      dt_text(DT_W - 14, y + 21, &dt_font_small, T->text, DT_RIGHT, dt_strdup(b2));
+#else
       dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
       dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, dir < 0 ? "below target" : "above target");
+#endif
     }
 #endif
   } else if (ok) {
@@ -756,13 +822,30 @@ static void build_check(const dt_model_t *m) {
     dt_rect(bx0, G_Y, bx1 - bx0, G_H, T->band_fill);
   }
   dt_hdash(G_X, graph_y(2.0f), G_W, 1, 4, 3, T->two_line);
+#ifdef DT_F1
+  int bp_h = dt_font_small.height + 2;
+  if (m->bandplan) bandplan_strip(m, G_X + 1, G_Y + 1, G_W - 2, bp_h); else bp_h = 0;
+#else
+  int bp_h = 0;
+#endif
   dt_frame(G_X, G_Y, G_W, G_H, 1, T->border);
   if (m->band_hi > m->band_lo) {
     dt_vline(graph_x(m, m->band_lo), G_Y, G_H, 1, T->accent);
     dt_vline(graph_x(m, m->band_hi), G_Y, G_H, 1, T->accent);
-    if (m->band) dt_text(graph_x(m, m->band_lo) + 4, G_Y + 3, &dt_font_small, T->accent_text, DT_LEFT, m->band);
+    if (m->band) dt_text(graph_x(m, m->band_lo) + 4, G_Y + 3 + bp_h, &dt_font_small, T->accent_text, DT_LEFT, m->band);
   }
+#ifdef DT_F1
+  { // DM5CQ: the target you move, a 3 px line with a pointer: cyan, dark teal on white, red at night
+    int tx = graph_x(m, m->target);
+    // where the dip marker is cyan already (PHOSPHOR, CONTRAST) the target takes white / yellow
+    static const dt_color_t tcs[DT_THEME_COUNT] = { DT_RGB(0, 229, 255), DT_RGB(255, 120, 90), DT_RGB(0, 120, 140),
+      DT_RGB(255, 255, 255), DT_RGB(0, 229, 255), DT_RGB(255, 230, 0), DT_RGB(0, 229, 255) };
+    int th = (int)(T - dt_themes);
+    dt_color_t tc = tcs[th >= 0 && th < DT_THEME_COUNT ? th : 0];
+    dt_vline(tx - 1, G_Y, G_H, 3, tc); tri_down(tx, G_Y + 6, 7, tc); }
+#else
   dt_vdash(graph_x(m, m->target), G_Y, G_H, 1, 2, 3, T->accent);
+#endif
   dt_text(G_X + 4, graph_y(2.0f) - 13, &dt_font_small, T->two_line, DT_LEFT, "2:1");
   if (m->ref_curve && m->ref_n >= 2) {             // saved result, thin and muted under the live curve
     int16_t *pts = dt_pts;
@@ -2004,6 +2087,12 @@ static void build_cable(const dt_model_t *m) {
     if (m->cab_loss_vhf >= 0) { p = dt_fmt_fixed(b1, m->cab_loss_vhf, 2); cat(p, " dB"); }
     row(y, rh, "LOSS AT 146 MHz", m->cab_loss_vhf >= 0 && loss_ok ? dt_strdup(b1) : "-", T->text); y += rh;
   }
+#ifdef DT_F1
+  if (m->cab_spec >= 0 && ok) {                    // DM5CQ-7: what the maker's data sheet says, to compare
+    p = dt_fmt_fixed(b1, m->cab_spec, 2); cat(p, " dB");
+    row(y, rh, "DATASHEET 146 MHz", dt_strdup(b1), T->muted); y += rh;
+  }
+#endif
   y += 12;
   const char *msg =
 #if DT_SMALL
@@ -2147,7 +2236,7 @@ static void build_alpha(const dt_model_t *m) {
   highlight(y, h, T->accent);
   const char *t = m->kp_text && *m->kp_text ? m->kp_text : NULL;
   dt_text(18, y + 10, &dt_font_title, t ? T->strong : T->muted, DT_LEFT, t ? t : "-");
-  dt_text(18, y + h - 24, &dt_font_small, T->muted, DT_LEFT, "Up to 10: letters, digits, / and -");
+  dt_text(18, y + h - 24, &dt_font_small, T->muted, DT_LEFT, m->kp_alpha == 2 ? "Up to 12: letters, digits, / and -" : "Up to 10: letters, digits, / and -");
   for (int r = 0; r <= 6; r++) dt_hline(0, DT_KP_Y + r * DT_KPA_ROW_H, DT_W, 1, T->border);   // a grid: few shapes
   for (int c = 1; c < 7; c++) dt_vline(c * DT_W / 7, DT_KP_Y, 6 * DT_KPA_ROW_H, 1, T->border);
   for (int i = 0; i < 42; i++) {

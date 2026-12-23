@@ -5,17 +5,20 @@
  * Flash, after DipStick's own 44 KB (FLASH2_BASE + 0xB000 = 0x08047000, see hw.h), well below the
  * stock firmware's settings at 0x08078000:
  *   0x08047000  2 KB   call sign
- *   0x08047800 20 KB   measurement log: 20 records of 1 KB, two to a sector, newest overwrites oldest
+ *   0x08047800 20 KB   measurement log up to DM5CQ-6 (no longer used)
+ *   0x0804C800 64 KB   start picture
+ *   0x0805C800 50 KB   measurement log from DM5CQ-7: 50 records of 1 KB, two to a sector, newest overwrites oldest
  * A PC reads the log with the console's "dump" command (tools/dm5cq/messungen.html).
  */
 
 #define F1_CALL_ADDR  (FLASH2_BASE + 0xB000u)
-#define F1_LOG_ADDR   (FLASH2_BASE + 0xB800u)
-#define F1_LOG_N      20
+#define F1_LOG_ADDR   (FLASH2_BASE + 0x20800u)    /* 0x0805C800 */
+#define F1_LOG_N      50
 #define F1_LOG_SIZE   0x400u
 #define F1_CALL_MAGIC 0x4C4C4143u              /* "CALL" */
 #define F1_LOG_MAGIC  0x51434D44u              /* "DMCQ" */
 #define F1_LOG_PTS    201
+#define F1_NAME_LEN   14          /* 12 letters, the end, one spare: an even size for half-word writes */
 
 typedef struct {
   uint32_t magic;
@@ -33,8 +36,10 @@ typedef struct {
   char band[8];                        /* band name, e.g. "20m" */
   uint16_t theme, pad;
   int16_t g[F1_LOG_PTS][2];            /* calibrated reflection, re and im x 32767 / 2 (|G| up to 2) */
+  char name[F1_NAME_LEN];              /* DM5CQ-7: a name typed after SAVE; left erased (0xFF) until then */
 } f1_log_t;
 _Static_assert(sizeof(f1_log_t) <= F1_LOG_SIZE, "a log record fits 1 KB");
+_Static_assert(offsetof(f1_log_t, name) == 852 && (offsetof(f1_log_t, name) & 1) == 0, "the name where messungen.html reads it");
 _Static_assert(offsetof(f1_log_t, call) == 24 && offsetof(f1_log_t, band) == 36 && offsetof(f1_log_t, g) == 48,
                "the layout tools/dm5cq/messungen.html reads");
 _Static_assert(F1_LOG_ADDR + F1_LOG_N * F1_LOG_SIZE <= FLASH2_BASE + FLASH2_SIZE, "the log is inside the flash area");
@@ -87,6 +92,7 @@ int dt_f1_log_add(const char *band, uint16_t saved_seq, float swr, uint32_t f_di
       float v = measured[0][i][k] * 16383.0f;
       r->g[i][k] = (int16_t)(v > 32767.0f ? 32767 : v < -32767.0f ? -32767 : v);
     }
+  memset(r->name, 0xFF, sizeof r->name);              /* written later by dt_f1_log_name, if one is typed */
   uint32_t a = F1_LOG_ADDR + (uint32_t)slot * F1_LOG_SIZE;
   if (!(slot & 1) && !flash2_erase(a, FLASH2_SECTOR)) return 0;   /* the first of a sector: the sector is wiped */
   if ((slot & 1) && f1_log(slot)->magic != 0xFFFFFFFFu) {        /* second half not empty: wipe, keeping the first */
@@ -97,6 +103,49 @@ int dt_f1_log_add(const char *band, uint16_t saved_seq, float swr, uint32_t f_di
   }
   if (!flash2_write(a, r, sizeof *r)) return 0;
   return r->seq;
+}
+
+/* DM5CQ-7: the name typed after SAVE, into the erased name field of record seq */
+int dt_f1_log_name(uint16_t seq, const char *s) {
+  for (int i = 0; i < F1_LOG_N; i++) {
+    const f1_log_t *r = f1_log(i);
+    if (r->magic != F1_LOG_MAGIC || r->seq != seq || (uint8_t)r->name[0] != 0xFF) continue;
+    char nm[F1_NAME_LEN];
+    memset(nm, 0, sizeof nm);
+    for (int k = 0; k < F1_NAME_LEN - 1 && s[k]; k++) nm[k] = s[k];
+    return flash2_write((uint32_t)&r->name[0], nm, sizeof nm);
+  }
+  return 0;
+}
+/* The name of the log record that belongs to saved result saved_seq, or NULL */
+const char *dt_f1_saved_name(uint16_t saved_seq) {
+  static char out[F1_NAME_LEN];
+  const f1_log_t *best = 0;
+  for (int i = 0; i < F1_LOG_N; i++) {
+    const f1_log_t *r = f1_log(i);
+    if (r->magic == F1_LOG_MAGIC && r->saved_seq == saved_seq && (!best || r->seq > best->seq)) best = r;
+  }
+  if (!best || (uint8_t)best->name[0] == 0xFF || !best->name[0]) return 0;
+  int n = 0;
+  while (n < F1_NAME_LEN - 1 && best->name[n] >= 0x20 && best->name[n] < 0x7F) { out[n] = best->name[n]; n++; }
+  out[n] = 0;
+  return n ? out : 0;
+}
+
+/* DM5CQ-7: a calibration fits the temperature it was made at. The processor's temperature when the last
+   calibration was made (or at switch-on), and whether it has moved 10 C or more since (checked every 30 s). */
+static int16_t f1_cal_temp = -100, f1_temp_now = -100;
+static uint32_t f1_temp_ms;
+static int f1_temp_c(void) { int mv = rf_chip_temp_mv(); return mv ? 25 + (1430 - mv) * 10 / 43 : -100; }
+void dt_f1_cal_done(void) { f1_cal_temp = (int16_t)f1_temp_c(); f1_temp_now = f1_cal_temp; f1_temp_ms = now_ms(); }
+int dt_f1_cal_drift(void) {
+  if (!f1_temp_ms || now_ms() - f1_temp_ms >= 30000u) {
+    f1_temp_now = (int16_t)f1_temp_c(); f1_temp_ms = now_ms() | 1u;
+    if (f1_cal_temp == -100) f1_cal_temp = f1_temp_now;
+  }
+  if (f1_cal_temp == -100 || f1_temp_now == -100) return 0;
+  int d = f1_temp_now - f1_cal_temp;
+  return d >= 10 || d <= -10;
 }
 
 /* Tune beep: a short tone that stops by itself (dt_f1_tick, from the main loop) */

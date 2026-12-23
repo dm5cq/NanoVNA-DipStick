@@ -1,6 +1,6 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-6`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-7`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
@@ -79,12 +79,33 @@ PORT 2 / THRU, RF CHECK, Ton, Halten in Tune Mode, Rufzeichen, Messungen speiche
   im Smith-Diagramm ein großes Quadrat, in Antenna Check die Linie am Dip.
 - **Kabel-Check:** 16 Kabeltypen in zwei Spalten, die in DL und OE üblichen zuerst: RG-58, RG-213, Aircell 5 (VF 0,82),
   Aircell 7 (0,85), Ecoflex 10 (0,86), Ecoflex 10 Plus (0,85), Ecoflex 15 (0,85), H155 (0,80), Hyperflex 10 (0,87),
-  Aircom Plus (0,85), dazu RG-8X, LMR-400, LMR-240, RG-174, RG-316, RG-59 (75 Ω). RG-6 ist dafür weggefallen.
+  Aircom Premium (0,85), dazu RG-8X, LMR-400, LMR-240, RG-174, RG-316, RG-59 (75 Ω). RG-6 ist dafür weggefallen.
 - **Neue Bänder und Dienste:** 4 m (70,0–70,5 MHz, IARU-Region-1-Plan; in DL nur zeitweise 70,150–70,210 MHz
   geduldet, in OE nicht freigegeben – also nur zum Messen), Freenet (149,01875–149,11875 MHz), PMR446 (446,0–446,2 MHz),
   LPD 433 (433,050–434,790 MHz). In Region 1 stehen unter BAND → Other services Freenet, PMR446, LPD 433, CB, Marine,
   Airband und ADS-B; MURS und GMRS/FRS (USA) nur noch in Region 2.
 - **Thema DAY (hell):** SWR-Farben dunkel (Dunkelgrün, Dunkelblau, Dunkelorange, Dunkelrot), auch die 2:1-Linie, damit sie auf Weiß gut lesbar sind.
+
+**Version 7: Abstimmen, Speichern, PC**
+- **Kabel-Check in Meter** (Standard; „FT“ schaltet auf Fuß). Neue Zeile **DATASHEET 146 MHz**: die Dämpfung laut
+  Hersteller-Datenblatt für die gemessene Länge, zum Vergleich mit der gemessenen (SSB-Electronic, Times Microwave;
+  für Hyperflex 10, RG-8X und RG-59 fehlen verlässliche Daten, dort steht nichts). „Aircom Plus“ heißt jetzt „Aircom Premium“.
+- **Antenna Check:** die Zielfrequenz (der bewegliche Marker) als dicke **Cyan-Linie** mit Dreieck (im Thema DAY dunkles Türkis,
+  bei NIGHT rot, bei PHOSPHOR weiß, bei CONTRAST gelb). Oben in der Kurve der **Bandplan** der IARU-Region 1 (CW, DIGI, SSB, FM, SAT).
+  Neben SHORTEN/LENGTHEN steht die Änderung in **cm** für einen Halbwellen-Dipol (Vertikal λ/4: die Hälfte).
+- **Saved Results** in den SWR-Farben (grün bis 1,5, blau, orange, rot) in allen Themen.
+- **Messung mit Namen:** nach SAVE erscheint die Tastatur, bis 12 Zeichen (z. B. DIPOL-GARTEN), oder **SKIP**.
+  Der Name steht in Saved Results und auf der PC-Seite.
+- **50 Messungen** im Speicher statt 20 (neu ab 0x0805C800). Die alten 20 bleiben lesbar: die PC-Seite holt beide.
+- **Tune beep:** Settings › Tune beep schaltet **Best** (Piep bei jedem neuen besten SWR) › **Pitch** (Ton nach jeder Messung,
+  2500 Hz bei SWR 1 bis 300 Hz bei 3) › **Off**.
+- **Akku unter 15 %:** Anzeige weiß auf rot und ein Ton (wieder erst nach über 18 % oder beim Laden).
+- **RE-CAL:** steht statt „CAL OK“, wenn der Prozessor 10 °C wärmer oder kälter ist als beim Kalibrieren (bzw. beim Einschalten).
+- **Bildschirmfoto:** neuer Konsolenbefehl `capture` (Bild lauflängen-codiert in Hex).
+- **PC-Seite neu** (`tools/dm5cq/messungen.html` / `measurements.html`, erzeugt mit `make_pages.py`): feines Gitter, SWR-Zonen,
+  2:1-Punkte und 2:1-Breite im Bild; Messungen **vergleichen**, **Bericht drucken / als PDF**, **Live-Ansicht** und **Bildschirmfoto**.
+- Noch nicht drin: **Menü auf Deutsch**. Der Flash für das Programm ist fast voll (157 von 160 KB); das deutsche Menü
+  kommt in Version 8 als Sprachpaket, das man wie das Startbild vom PC aus ins Gerät lädt.
 
 **Test-Checkliste und Kurzanleitung zum Ausdrucken (PDF):** `dm5cq/NanoVNA-F_DipStick-DM5CQ_Testcheckliste_DE.pdf`,
 englisch `dm5cq/NanoVNA-F_DipStick-DM5CQ_Test-Checklist_EN.pdf` (erzeugt mit `tools/dm5cq/guide/make_guide.py`).

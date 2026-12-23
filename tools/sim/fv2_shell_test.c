@@ -52,6 +52,8 @@ static int dt_f1_logo_write(uint32_t off, const uint8_t *d, int n) {
 }
 static int dt_f1_logo_check(void) { logo_checked++; return logo_mem[0] == 'L'; }
 static int dt_f1_logo_clear(void) { memset(logo_mem, 0xFF, 2048); return 1; }
+static void sh_out(const char *s, unsigned n);
+static void dt_f1_capture(void (*out)(const char *, unsigned)) { out("capture 2 1\r\n001F01\r\nend\r\n", 26); }
 #endif
 #include "../../NANOVNA_F_V2/shell.c"
 
@@ -185,6 +187,7 @@ int main(void) {
     expect("numbers always print as plain decimals a PC can read: no exponent, no nan, out-of-range held at 9999", ok && !strcmp(b, "9999.000000000")); }
 #ifdef DT_F1
   expect("logo: none stored", strstr(run("logo\r"), "logo none"));
+  expect("capture: header, runs, end", strstr(run("capture\r"), "capture 2 1\r\n001F01\r\nend"));
   expect("logo begin wipes", strstr(run("logo begin\r"), "\r\nok\r\n") && logo_mem[100] == 0xFF);
   { char l[200] = "logo w 48 ", *p = l + 10;
     for (int i = 0; i < 64; i++) { sprintf(p, "%02X", (i * 7) & 255); p += 2; }
