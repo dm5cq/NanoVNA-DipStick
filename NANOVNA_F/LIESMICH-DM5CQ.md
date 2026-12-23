@@ -104,8 +104,6 @@ PORT 2 / THRU, RF CHECK, Ton, Halten in Tune Mode, Rufzeichen, Messungen speiche
 - **Bildschirmfoto:** neuer Konsolenbefehl `capture` (Bild lauflängen-codiert in Hex).
 - **PC-Seite neu** (`tools/dm5cq/messungen.html` / `measurements.html`, erzeugt mit `make_pages.py`): feines Gitter, SWR-Zonen,
   2:1-Punkte und 2:1-Breite im Bild; Messungen **vergleichen**, **Bericht drucken / als PDF**, **Live-Ansicht** und **Bildschirmfoto**.
-- Noch nicht drin: **Menü auf Deutsch**. Der Flash für das Programm ist fast voll (157 von 160 KB); das deutsche Menü
-  kommt in Version 8 als Sprachpaket, das man wie das Startbild vom PC aus ins Gerät lädt.
 
 **Test-Checkliste und Kurzanleitung zum Ausdrucken (PDF):** `dm5cq/NanoVNA-F_DipStick-DM5CQ_Testcheckliste_DE.pdf`,
 englisch `dm5cq/NanoVNA-F_DipStick-DM5CQ_Test-Checklist_EN.pdf` (erzeugt mit `tools/dm5cq/guide/make_guide.py`).
