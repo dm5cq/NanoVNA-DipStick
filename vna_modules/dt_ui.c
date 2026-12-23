@@ -62,6 +62,8 @@ static void dt_call_open(void);
 static void dt_rfc_run(void);
 static void dt_touch_repeat(int k);
 static char dt_call_buf[14];                       // the call sign being typed (or a name, DM5CQ-7)
+static int dt_thru_db = -199;                      // DM5CQ-9: the last THRU's level against the bridge, dB (median)
+static uint8_t dt_save_err;                        // DM5CQ-9: SAVE found no complete sweep: "NOT SAVED"
 static uint8_t dt_name_mode;                       // DM5CQ-7: 1 = the keyboard names a saved measurement
 static uint16_t dt_name_seq;                       // ... the log record it goes to
 static int8_t dt_name_slot;                        // ... and the saved result to show afterwards
@@ -158,7 +160,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V0.2-DM5CQ-8"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
+#define DT_FV2_VERSION "V0.2-DM5CQ-9"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -195,8 +197,14 @@ enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_ABOUT, S_COU
 // The original NanoVNA-F (DM5CQ fork): like the F V3, but with brightness and dimming (PA2 / timer 2,
 // checked on HW 2.2), call sign, tune beep and RF check. Entries past S_COUNT are never listed;
 // DT_LIST_MAX is 16 for this board.
-enum { S_THEME, S_BRIGHT, S_DIM, S_CALL, S_BEEP, S_JOG, S_TOUCH, S_REF, S_ITU, S_RFC, S_ABOUT, S_COUNT,
+enum { S_THEME, S_BRIGHT, S_DIM, S_CALL, S_BEEP, S_ANT, S_JOG, S_TOUCH, S_REF, S_ITU, S_RFC, S_ABOUT, S_COUNT,
        S_SCREEN = S_COUNT, S_GEN, S_BACKUP, S_RESTORE, S_DFU };
+// DM5CQ-9: the antenna type Antenna Check turns SHORTEN / LENGTHEN into a length for (from upstream's
+// DeepVNA "Antenna trim", robiaman's #241). Kept in config._reserved[3]; 0 (a fresh unit) is a dipole.
+#define DT_CFG_ANT (config._reserved[3])
+#define DT_ANT_COUNT 5
+enum { DT_ANT_DIPOLE, DT_ANT_VERT, DT_ANT_EFHW, DT_ANT_LOOP, DT_ANT_OFF };
+static uint8_t dt_ant(void) { return DT_CFG_ANT < DT_ANT_COUNT ? DT_CFG_ANT : DT_ANT_DIPOLE; }
 #elif defined(DT_FV2_DIMMER)
 // NanoVNA-F V2: no SD card, no H4 generator chip, firmware goes in through its own
 // U-disk bootloader. Entries past S_COUNT are never listed (their code stays as is);
@@ -836,7 +844,7 @@ static const char *dt_help_text(uint8_t view) {
 #endif
                           "#TRIMMING\nSHORTEN: the dip is below your target, so the antenna is too long. LENGTHEN: it is too short.\n"
 #ifdef DT_F1
-                          "\"dipole ~9 cm\" is the change to the whole length of a half-wave dipole (both legs together); for a quarter-wave vertical take half.\n"
+                          "Under the distance: the length to cut or add for the antenna type in Settings > Antenna trim (a dipole: at each end). An estimate: cut a little less, then measure again.\n"
 #endif
                           "#KEYS\nThe arrows step bands, BAND opens the list, SAVE keeps the result to compare later.";
   case V_MULTI:    return "#MULTI-BAND SCAN\nSweeps every band of a group, one at a time, and shows the best SWR and its frequency in each. Good for fan dipoles, EFHWs and verticals.\nGROUP picks HF, VHF/UHF, LoRa or other services. Select a band to open it in Antenna Check.";
@@ -1002,6 +1010,9 @@ static void dt_build_model(void) {
   }
   case V_CHECK: {
     M.screen = DT_SCR_CHECK; M.title = "ANTENNA CHECK";
+#ifdef DT_F1
+    if (dt_save_err) M.title = "NOT SAVED: SWEEP";
+#endif
     M.band = dt_band >= 0 ? dt_bands[dt_band].name : NULL;
     M.cal = dt_cal_state();
     M.uncal = !dt_cal_ok();
@@ -1034,6 +1045,29 @@ static void dt_build_model(void) {
       int n = sweep_points < DT_CURVE_MAX ? sweep_points : DT_CURVE_MAX;
       for (int i = 0; i < n; i++) M.curve[i] = dt_swr_point(i * (sweep_points - 1) / (n - 1));
       M.curve_n = n;
+#ifdef DT_F1
+      // DM5CQ-9: antenna trim for the type in Settings (upstream's DeepVNA rule, robiaman's #241): a calibrated
+      // sweep with the dip inside it, 0.3 to 10 % off the target; length from the dip (468, 234, 468 or 1005 / MHz
+      // in feet, a dipole per end); change = length x (1 - dip / target)
+      int at = dt_ant();
+      if (at != DT_ANT_OFF && !M.uncal && M.cal != 2 && (U.res.flags & DTM_VALID) && U.res.swr < 9.995f && U.res.f_dip > 0 && M.target > 0 &&
+          !(U.res.flags & (DTM_OPEN | DTM_FLAT | DTM_DIP_BELOW | DTM_DIP_ABOVE))) {
+        float r = (float)U.res.f_dip / (float)M.target, q = r < 1.0f ? 1.0f - r : r - 1.0f;
+        static const float k_ft[DT_ANT_COUNT - 1] = {468.0f, 234.0f, 468.0f, 1005.0f};
+        float d = k_ft[at] / (U.res.f_dip / 1e6f) * q;              // feet
+        if (at == DT_ANT_DIPOLE) d *= 0.5f;
+        bool metres = DT_IS_METRES;
+        float v = d * (metres ? 30.48f : 12.0f);                    // cm or inches
+        if (q >= 0.003f && q <= 0.10f && v >= 0.05f) {
+          static char t1[28];
+          static const char *const where[DT_ANT_COUNT - 1] = {" each end", " radiator", " of the wire", " of the loop"};
+          char *p = t1; *p++ = '~';
+          p = dt_fmt_fixed(p, v, v < 100.0f ? 1 : 0);
+          strcpy(p, metres ? " cm" : " in"); strcat(t1, where[at]);
+          M.trim1 = t1;
+        }
+      }
+#endif
     }
     break;
   }
@@ -1179,6 +1213,9 @@ static void dt_build_model(void) {
 #ifdef DT_S21
     if (U.cal_step == 3) {                         // the THRU step: PORT 1 joined to PORT 2
       M.cal_thru = 1;
+#ifdef DT_F1
+      M.thru_db = dt_thru_db;
+#endif
       // After the three steps it can be skipped. Opened from a PORT 2 screen there is nothing to
       // skip: the way out is one step back, and says so
       dt_set_keys(U.thru_ret ? "BACK" : "SKIP", U.cal_busy ? "MEASURING" : U.cal_warn ? "MEASURE AGAIN" : "MEASURE", NULL, NULL);
@@ -1199,6 +1236,9 @@ static void dt_build_model(void) {
     M.screen = DT_SCR_CAL_DONE; M.title = "CALIBRATE"; M.cal = 1; M.cal_save_bad = U.cal_save_bad;
 #ifdef DT_S21
     M.cal_thru = (cal_status & CALSTAT_ET) != 0;
+#ifdef DT_F1
+    M.thru_db = dt_thru_db;
+#endif
 #endif
 #ifdef DT_DEEPVNA
     if (U.cal_save_bad) M.cal = dt_cal_state();
@@ -1259,6 +1299,10 @@ static void dt_build_model(void) {
     M.items[S_RESTORE].label = "Restore from SD";    M.items[S_RESTORE].value = U.sd_armed ? "press again" :
                                                      U.sel == S_RESTORE && U.sd_msg ? U.sd_msg : "replaces slots";
     M.items[S_RESTORE].value_warn = U.sd_armed;
+#ifdef DT_F1
+    { static const char *const ant[DT_ANT_COUNT] = {"Dipole / V", "Vertical 1/4", "End-fed 1/2", "Loop", "Off"};
+      M.items[S_ANT].label = "Antenna trim";       M.items[S_ANT].value = ant[dt_ant()]; }
+#endif
     M.items[S_REF].label = "Reference";             M.items[S_REF].value = (DT_CFG_FLAGS & DT_FLAG_Z75) ? "75 " OHM : "50 " OHM;
     M.items[S_ITU].label = "ITU region";            M.items[S_ITU].value = dt_itu_name(dt_itu);
     { static const char *const gen[3] = {"Si5351", "MS5351", "SWC5351"};
@@ -1280,6 +1324,9 @@ static void dt_build_model(void) {
            ? "Calibrations go to the card's DIPSTICK folder, one file per slot. Restore puts them back."
            : U.sel == S_GEN ? "Must match the H4's oscillator chip (most new ones are MS5351). Wrong = bad readings above 300 MHz."
            : U.sel == S_DFU ? "Press twice: the screen goes dark, ready for a new firmware over USB. Switch off and on to cancel."
+#ifdef DT_F1
+           : U.sel == S_ANT ? "Antenna Check turns SHORTEN or LENGTHEN into a length for this kind of antenna. An estimate: cut a little less, then measure again."
+#endif
            : U.sel == S_REF ? "75 " OHM " for TV coax and 75 " OHM " antennas. Calibrate with the usual 50 " OHM " LOAD."
            : U.sel == S_ITU ? "IARU Region 1 Europe/Africa, 2 Americas, 3 Asia-Pacific. Sets Antenna Check MODE targets and band edges."
 #ifdef DT_F1
@@ -2620,15 +2667,26 @@ static void dt_thru_measure(void) {
   int n = sweep_points, weak = 0;
   for (int i = 0; i < n; i++) {
     const float *t = cal_data[CAL_THRU][i], *e = cal_data[ETERM_ER][i];
-#ifdef DT_F1
-    // DM5CQ-8: on the original NanoVNA-F PORT 2 (codec IN1) hears much less than the bridge above 1 GHz
-    // (harmonics): 23 cm read as "no signal" with the cable on (DM5CQ, HW 2.2). There -50 dB, not -30 dB.
-    float lim = getFrequency(i) > 1000000000u ? 1e-5f : 1e-3f;
-#else
-    const float lim = 1e-3f;
-#endif
-    if (t[0] * t[0] + t[1] * t[1] < lim * (e[0] * e[0] + e[1] * e[1])) weak++;
+    // (DM5CQ-9: the -50 dB of V8 above 1 GHz is gone again: RF CHECK showed PORT 2 hears nothing at 435,
+    // 900 and 1296 MHz on HW 2.2, cable or not, so the lower limit only let noise through as a THRU)
+    if (t[0] * t[0] + t[1] * t[1] < 1e-3f * (e[0] * e[0] + e[1] * e[1])) weak++;
   }
+#ifdef DT_F1
+  {
+    // DM5CQ-9 (after upstream's DeepVNA): how far PORT 2 sits below the reflection tracking term, the mean of
+    // the points' dB over the sweep (no sorting buffer: RAM is short), shown beside "no signal" to report it
+    float sum = 0; int m = 0;
+    for (int i = 0; i < n; i++) {
+      const float *t = cal_data[CAL_THRU][i], *e = cal_data[ETERM_ER][i];
+      float tt = t[0] * t[0] + t[1] * t[1], ee = e[0] * e[0] + e[1] * e[1];
+      if (!(ee > 0)) continue;
+      float r = tt > 0 ? 10.0f * log10f(tt / ee) : -99.0f;
+      sum += r < -99.0f ? -99.0f : r; m++;
+    }
+    float av = m ? sum / m : -199.0f;
+    dt_thru_db = (int)(av < 0 ? av - 0.5f : av + 0.5f);
+  }
+#endif
   if (weak > n / 2) { dt_thru_arm(); U.cal_warn = 6; U.dirty = true; return; }   // not kept
   cal_done();
   dt_cal_repair();
@@ -3427,6 +3485,7 @@ static void dt_select(void) {
                      break;
 #ifdef DT_F1
       case S_DIM:    config._spare = (uint8_t)((config._spare & 0xC0) | ((config._spare & 0x3F) + 1) % 5); break;   // 5, 10, never, 1, 2 min
+      case S_ANT:    DT_CFG_ANT = (uint8_t)((dt_ant() + 1) % DT_ANT_COUNT); break;   // DM5CQ-9
       case S_BEEP:   // DM5CQ-7: Best -> Pitch -> Off -> Best
         config._spare = (uint8_t)((config._spare & 0x3F) | (DT_F1_BEEP_OFF ? 0 : DT_F1_BEEP_PITCH ? 0x80 : 0x40));
         if (!DT_F1_BEEP_OFF) dt_f1_beep(2000, 60);
@@ -3569,6 +3628,9 @@ static void dt_move(int dir) {
 
 // Soft key k pressed on the current view
 static void dt_key(int k) {
+#ifdef DT_F1
+  if (dt_save_err) { dt_save_err = 0; U.dirty = true; }   // the next key clears NOT SAVED
+#endif
   switch (U.view) {
   case V_CHECK:                                    // MENU, down, BAND or CLEAR, up, SAVE or CAL
     if (k == 0) dt_go(V_MENU, M_CHECK);
@@ -3585,6 +3647,14 @@ static void dt_key(int k) {
           if (dt_band_lo(dt_band) >= dt_cal_ranges[i].lo && dt_band_hi(dt_band) <= dt_cal_ranges[i].hi) { sel = i; break; }
         dt_go(V_CAL_SETUP, sel);
       } else {                                      // SAVE, then show it in the list
+#ifdef DT_F1
+        // DM5CQ-9 (upstream's DeepVNA fix, robiaman's #241): from one whole sweep taken now; the key cut short
+        // the one under way, so measured[] could hold half of it over the last. Nothing is saved if it fails.
+        dt_sweep_fresh = false;
+        dt_sweep_now(frequency0, frequency1, sweep_points);
+        if (!dt_sweep_fresh) { dt_save_err = 1; U.dirty = true; break; }
+        dt_analyze(&U.res); U.have = true;
+#endif
         int i = dt_saved_add();
 #ifdef DT_F1
         // DM5CQ fork: the whole sweep goes to the measurement log as well, for the PC (dm5cq_f1.c)

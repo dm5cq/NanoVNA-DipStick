@@ -785,14 +785,10 @@ static void build_check(const dt_model_t *m) {
       uint32_t diff = m->f_dip > m->target ? m->f_dip - m->target : m->target - m->f_dip;
       char *p = cat(b2, "dip is "); dt_fmt_freq(p, diff);
 #ifdef DT_F1
-      // DM5CQ-7: the change in cm for a half-wave dipole (whole length 143 / f in MHz metres); a quarter-wave vertical is half that
+      // DM5CQ-9: how far the dip is, then the length to cut or add for the antenna type in Settings
       p = dt_fmt_freq(b2, diff); cat(p, dir < 0 ? " below" : " above");
       dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
-      float cm = 14300.0f / ((float)m->target / 1e6f) * pct / 100.0f;
-      char *q = cat(b2, "dipole ~");
-      q = cm < 10.0f ? dt_fmt_fixed(q, cm, 1) : dt_fmt_uint(q, (uint32_t)(cm + 0.5f));
-      cat(q, " cm");
-      dt_text(DT_W - 14, y + 21, &dt_font_small, T->text, DT_RIGHT, dt_strdup(b2));
+      dt_text(DT_W - 14, y + 21, &dt_font_small, m->trim1 ? T->text : T->muted, DT_RIGHT, m->trim1 ? m->trim1 : "target");
 #else
       dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b2));
       dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, dir < 0 ? "below target" : "above target");
@@ -1162,7 +1158,15 @@ static void build_cal_step(const dt_model_t *m) {
       dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->accent_text, DT_RIGHT, "measuring...");
     else if (cur && m->cal_warn)
 #ifdef DT_S21
+#ifdef DT_F1
+    {                                                // DM5CQ-9: "no signal  -42 dB"
+      char nb[24], *q = cat(nb, "no signal  ");
+      if (m->thru_db > -199) { if (m->thru_db < 0) q = cat(q, MINUS); q = dt_fmt_uint(q, (uint32_t)(m->thru_db < 0 ? -m->thru_db : m->thru_db)); cat(q, " dB"); }
+      dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->warn, DT_RIGHT, m->cal_thru ? dt_strdup(nb) : "check part");
+    }
+#else
       dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->warn, DT_RIGHT, m->cal_thru ? "no signal" : "check part");
+#endif
 #else
       dt_text(DT_W - 14, y + (rh - dt_font_small.height) / 2, &dt_font_small, T->warn, DT_RIGHT, "check part");
 #endif
@@ -1799,6 +1803,15 @@ static void build_chart(const dt_model_t *m) {
       p = cat(b2, "RL "); p = dt_fmt_fixed(p, -20.0f * log10f(g), 1); cat(p, " dB");
       dt_text(DT_W - 14, y + zy, &dt_font_body, T->muted, DT_RIGHT, dt_strdup(b2));
     }
+#ifdef DT_MARK_ALL
+    {                                                  // |Z| and phase too: with SWR, R, X and the return loss, every
+      float z = sqrtf(m->r * m->r + m->x * m->x), ph = atan2f(m->x, m->r) * 57.29578f;   // reading at one frequency (#70)
+      p = cat(b1, "|Z| "); p = dt_fmt_fixed(p, z, z < 100 ? 1 : 0); p = cat(p, " " OHM "  ");
+      if (ph < 0) { p = cat(p, MINUS); ph = -ph; }
+      p = dt_fmt_fixed(p, ph, 1); cat(p, "\x82");
+      dt_text(DT_W / 2, y + 6, &dt_font_small, T->text, DT_CENTER, dt_strdup(b1));
+    }
+#endif
   } else
     dt_text(18, y + 30, &dt_font_body, T->para, DT_LEFT, "Sweeping...");
   switch (m->chart) {

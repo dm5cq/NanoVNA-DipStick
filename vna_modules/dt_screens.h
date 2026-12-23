@@ -87,7 +87,8 @@ enum { DT_CHART_SWR = 0, DT_CHART_SMITH, DT_CHART_RX, DT_CHART_COUNT,
 #define DTM_VALID      0x80
 
 #ifdef DT_F1
-#define DT_LIST_MAX   16              // DM5CQ: the original NanoVNA-F lists Dim after, Call sign, Tune beep, RF check
+#define DT_LIST_MAX   17              // DM5CQ: the original NanoVNA-F lists Dim after, Call sign, Tune beep, RF check, Antenna trim
+#define DT_MARK_ALL                   // DM5CQ-9: the chart marker reads |Z| and phase too (upstream #70)
 #else
 #define DT_LIST_MAX   12
 #endif
@@ -141,6 +142,8 @@ typedef struct {
   uint8_t cal_drift;     // DM5CQ-7: the temperature moved 10 C since the calibration: "RE-CAL"
   uint8_t bat_low;       // DM5CQ-7: battery under 15 % and not charging
   uint8_t bandplan;      // DM5CQ-7: draw the Region 1 band plan strip
+  int16_t thru_db;       // DM5CQ-9: the last THRU step's PORT 2 level against the bridge, dB
+  const char *trim1;     // DM5CQ-9: "~4.2 cm each end" for the antenna type in Settings, or NULL
   // keys along the bottom (up to 5, last one is the main action); NULL = unused.
   // DT_KEY_DOWN / DT_KEY_UP draw as a triangle instead of text.
   const char *keys[5];

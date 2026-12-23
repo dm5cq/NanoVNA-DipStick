@@ -440,6 +440,7 @@ static double complex et_at(double f) {
 static int glitch;
 // Nothing connected, through an imperfect calibration: |G| nothing_g, and stray_g on every stray_k-th point
 static double nothing_g = 1, stray_g = 1; static int stray_k;
+static int sim_sweep_fail;                         // DM5CQ-9: make the next dt_sweep_now report an incomplete sweep
 static void sim_sweep(void) {
   for (int i = 0; i < sweep_points; i++) {
     double f = getFrequency(i);
@@ -480,6 +481,9 @@ static void cal_done(void) {
 }
 static void dt_sweep_now(freq_t lo, freq_t hi, uint16_t points) {
   set_sweep_points(points); set_sweep_frequency(ST_START, lo); set_sweep_frequency(ST_STOP, hi); sim_sweep();
+#ifdef DT_F1
+  dt_sweep_fresh = !sim_sweep_fail;                 // DM5CQ-9: SAVE asks whether the sweep completed
+#endif
 }
 
 // Scripted input
@@ -872,7 +876,7 @@ static void call_tap(char ch) {
 static void dm5cq_tests(void) {
   printf("DM5CQ. Call sign, RF check, tune beep, measurement log\n");
   dt_go(V_SETTINGS, S_CALL); dt_build_model();
-  expect("eleven settings listed", M.n_items == 11);
+  expect("twelve settings listed (Antenna trim from DM5CQ-9)", M.n_items == 12);
   snap("f1_settings");
   push(); expect_view(V_CALL, 0);
   keyl("CLEAR");
@@ -897,6 +901,24 @@ static void dm5cq_tests(void) {
     config._spare &= 0x3F; }
   { uint8_t f = DT_CFG_FLAGS; DT_CFG_FLAGS &= ~DT_FLAG_METRES;   // DM5CQ-7: a fresh unit measures in metres
     dt_go(V_MENU, M_CABLE); push(); dt_build_model(); expect("F1: Cable Check in metres by default", !M.cab_feet); DT_CFG_FLAGS = f; }
+  { // DM5CQ-9: antenna trim for the type in Settings
+    dt_select_band(5); dt_band = 5; dt_go(V_CHECK, 0); loop_once(); loop_once();
+    uint8_t a = DT_CFG_ANT; DT_CFG_ANT = DT_ANT_DIPOLE; dt_build_model();
+    expect("dipole: a trim length each end", M.trim1 && strstr(M.trim1, "each end"));
+    snap("f1_trim_dipole");
+    DT_CFG_ANT = DT_ANT_VERT; dt_build_model(); expect("vertical: the radiator", M.trim1 && strstr(M.trim1, "radiator"));
+    DT_CFG_ANT = DT_ANT_OFF; dt_build_model(); expect("off: no length", !M.trim1);
+    DT_CFG_ANT = a;
+    dt_go(V_SETTINGS, S_ANT); dt_build_model(); expect("Settings lists Antenna trim", !strcmp(M.items[S_ANT].label, "Antenna trim"));
+    snap("f1_settings_ant"); }
+  { // DM5CQ-9: SAVE takes a whole new sweep; one that does not complete saves nothing
+    dt_select_band(5); dt_band = 5; dt_go(V_CHECK, 0); loop_once(); loop_once();
+    int c = dt_saved_count(), l = sim_logs;
+    sim_sweep_fail = 1; keyl("SAVE"); sim_sweep_fail = 0;
+    dt_build_model();
+    expect("an incomplete sweep is not saved", dt_saved_count() == c && sim_logs == l && U.view == V_CHECK && !strcmp(M.title, "NOT SAVED: SWEEP"));
+    snap("f1_not_saved");
+    keyl(DT_KEY_UP); dt_build_model(); expect("the next key clears NOT SAVED", strcmp(M.title, "NOT SAVED: SWEEP")); }
   { // DM5CQ-7: RE-CAL when the temperature moved since the calibration
     dt_go(V_CHECK, 0); loop_once(); sim_drift = 1; dt_render(); snap("f1_recal");
     dt_build_model(); expect("status shows RE-CAL", M.cal == 1 && M.cal_drift); sim_drift = 0; }
@@ -1235,7 +1257,7 @@ static int dt_sim_fv2(void) {
       if (strstr(M.items[i].label, "SD") || !strcmp(M.items[i].label, "Generator chip") ||
           !strcmp(M.items[i].label, "Firmware update")) other++;
 #ifdef DT_F1
-    expect("eleven settings (DM5CQ fork), none for hardware the F lacks", M.n_items == 11 && other == 0); }
+    expect("twelve settings (DM5CQ fork), none for hardware the F lacks", M.n_items == 12 && other == 0); }
 #else
     expect("eight settings, none for hardware the F V2 lacks", M.n_items == 8 && other == 0); }
 #endif

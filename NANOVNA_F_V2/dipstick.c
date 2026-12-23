@@ -633,8 +633,8 @@ static void dt_sweep_now(freq_t lo, freq_t hi, uint16_t points) {
   set_sweep_points(points);
   set_sweep_frequency(ST_START, lo);
   set_sweep_frequency(ST_STOP, hi);
-#ifdef DT_DEEPVNA
-  dt_sweep_fresh = sweep(false);
+#if defined(DT_DEEPVNA) || defined(DT_F1)
+  dt_sweep_fresh = sweep(false);               // DM5CQ-9: SAVE asks whether the sweep completed
 #else
   sweep(false);
 #endif

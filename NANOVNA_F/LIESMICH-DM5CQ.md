@@ -1,6 +1,6 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-8`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-9`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
@@ -115,6 +115,18 @@ PORT 2 / THRU, RF CHECK, Ton, Halten in Tune Mode, Rufzeichen, Messungen speiche
   sie deutlich höher sein als ohne. So sieht man, ob bei 23 cm genug ankommt.
 - **PC-Seite:** oben steht jetzt die Version der Seite (z. B. „· V0.2-DM5CQ-8“). Fehlen im Bild die farbigen Bereiche,
   die feinen Linien und der Marker, ist noch eine alte Seite offen.
+
+**Version 9: aus dem Vergleich mit dem Original (HamRadioDude, Stand 23.12.2026)**
+- **SAVE nur mit vollständiger Messung:** SAVE macht erst eine neue, ganze Messung und speichert nur, wenn sie
+  vollständig ist (sonst „NOT SAVED: SWEEP“). Vorher konnte eine halbe Kurve gespeichert werden (aus dem DeepVNA-Zweig).
+- **Antenna trim** (Settings): Dipol / V, Vertikal λ/4, End-Fed λ/2, Loop oder Off. Antenna Check zeigt unter dem Abstand
+  die Länge zum Kürzen/Verlängern, z. B. „~4.5 cm each end“; in Meter oder Fuß wie der Kabel-Check. Ersetzt „dipole ~… cm“.
+- **THRU:** neben „no signal“ steht jetzt, wie viele dB PORT 2 unter der Messbrücke liegt (Mittel über die Messung).
+  Die −50-dB-Grenze aus Version 8 ist wieder weg: RF CHECK zeigte, dass PORT 2 bei 435, 900 und 1296 MHz mit und ohne
+  Kabel gleich wenig hört (HW 2.2: ohne 45/10/52 und 23/14/25, mit Kabel 17/16/49 und 22/14/22). Dort ist PORT 2 nicht
+  nutzbar; die Grenze nach unten wird mit den neuen P2-Werten festgelegt.
+- **RF CHECK:** P2-Zeilen jetzt für alle sechs Frequenzen (1, 10, 145, 435, 900, 1296 MHz).
+- **Marker** in SWR Chart, Smith und R + jX zeigt auch **|Z| und Phase** (upstream #70).
 
 **Test-Checkliste und Kurzanleitung zum Ausdrucken (PDF):** `dm5cq/NanoVNA-F_DipStick-DM5CQ_Testcheckliste_DE.pdf`,
 englisch `dm5cq/NanoVNA-F_DipStick-DM5CQ_Test-Checklist_EN.pdf` (erzeugt mit `tools/dm5cq/guide/make_guide.py`).
