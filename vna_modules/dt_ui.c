@@ -160,7 +160,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V1.0-DM5CQ-RC1"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
+#define DT_FV2_VERSION "V1.0-DM5CQ-RC2"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -2669,12 +2669,13 @@ static void dt_thru_measure(void) {
   // DM5CQ-11: on the original NanoVNA-F PORT 2 is judged on its own. RF CHECK on HW 2.2 read the raw
   // S21 (PORT 2 / reference at 5 kHz) as -5 to -8 dB with a THRU cable from 1 to 1296 MHz, and -46 dB or
   // less without it. Against the reflection tracking term, as on the F V2, 1-1.3 GHz was refused at
-  // "-50 dB" with the cable on. So: a point is weak under -25 dB raw. Shown is the mean raw level.
+  // "-50 dB" with the cable on. So: a point is weak under -15 dB raw (RC2; -25 dB let a cable with a bad contact
+  // through on VHF: +21 dB "gain" at 50 MHz afterwards). Shown is the mean raw level.
   float sum = 0;
   for (int i = 0; i < n; i++) {
     const float *t = cal_data[CAL_THRU][i];
     float tt = t[0] * t[0] + t[1] * t[1];
-    if (tt < 3.16e-3f) weak++;                     // -25 dB
+    if (tt < 3.16e-2f) weak++;                     // -15 dB
     float r = tt > 1e-10f ? 10.0f * log10f(tt) : -99.0f;
     sum += r;
   }

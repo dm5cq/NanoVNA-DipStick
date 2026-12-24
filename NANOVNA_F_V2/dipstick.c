@@ -714,9 +714,31 @@ static void cal_collect(int type) {
   // The THRU step is added to a calibration that is complete, on that calibration's own points
   // (dt_thru_arm() puts the sweep there). No isolation step: Ex is taken as zero.
   if (type == CAL_THRU) {
+#ifdef DT_F1
+    // DM5CQ RC2: a grid that does not match leaves nothing measured: zeros (-99 dB), never an older reading
+    if (cal_frequency0 != frequency0 || cal_frequency1 != frequency1 || cal_sweep_points != sweep_points) {
+      memset(cal_data[CAL_THRU], 0, sizeof cal_data[CAL_THRU]);
+      return;
+    }
+#else
     if (cal_frequency0 != frequency0 || cal_frequency1 != frequency1 || cal_sweep_points != sweep_points) return;
+#endif
     cal_status &= (uint16_t)~CALSTAT_ET;
     cal_status |= CALSTAT_THRU;
+#ifdef DT_F1
+    // DM5CQ RC2: PORT 2 point by point exactly as RF CHECK reads it (input 1 held, 10 ms a point). On HW 2.2
+    // RF CHECK read the THRU cable at -5 to -8 dB up to 1296 MHz, while the S11 + S21 sweep gave "-74 dB"
+    // above 800 MHz (fine up to 475 MHz).
+    for (int i = 0; i < sweep_points; i++) {
+      cf_t t;
+      rf_set_freq(getFrequency(i));
+      if (!rf_measure_s21(&t, 480, 0) || !isfinite(t.re) || !isfinite(t.im)) t.re = t.im = 0;
+      cal_data[CAL_THRU][i][0] = t.re; cal_data[CAL_THRU][i][1] = t.im;
+      if ((i & 15) == 0) (void)now_ms();
+      console_poll();
+    }
+    return;
+#endif
     sweep_nsamp = NSAMP_CAL; sweep_s21_raw = true;
     sweep(false);
     sweep_s21_raw = false; sweep_nsamp = NSAMP_SWEEP;
