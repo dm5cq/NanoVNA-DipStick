@@ -122,9 +122,10 @@ PORT 2 / THRU, RF CHECK, Ton, Halten in Tune Mode, Rufzeichen, Messungen speiche
 - **Antenna trim** (Settings): Dipol / V, Vertikal λ/4, End-Fed λ/2, Loop oder Off. Antenna Check zeigt unter dem Abstand
   die Länge zum Kürzen/Verlängern, z. B. „~4.5 cm each end“; in Meter oder Fuß wie der Kabel-Check. Ersetzt „dipole ~… cm“.
 - **THRU:** neben „no signal“ steht jetzt, wie viele dB PORT 2 unter der Messbrücke liegt (Mittel über die Messung).
-  Die −50-dB-Grenze aus Version 8 ist wieder weg: RF CHECK zeigte, dass PORT 2 bei 435, 900 und 1296 MHz mit und ohne
-  Kabel gleich wenig hört (HW 2.2: ohne 45/10/52 und 23/14/25, mit Kabel 17/16/49 und 22/14/22). Dort ist PORT 2 nicht
-  nutzbar; die Grenze nach unten wird mit den neuen P2-Werten festgelegt.
+  Die −50-dB-Grenze aus Version 8 ist wieder weg (sie hätte Rauschen als THRU angenommen).
+- **PORT 2 geht bis 1,3 GHz** (RF CHECK mit Version 9, HW 2.2, 24.12.2026), P2 bei 1 / 10 / 145 / 435 / 900 / 1296 MHz:
+  mit THRU-Kabel 23540 / 23192 / 17945 / 15380 / 12870 / 17928, ohne Kabel 0 / 0 / 6 / 12 / 108 / 159.
+  Die früheren kleinen Werte (Version 8) kamen also nicht vom Gerät, sondern vermutlich von einer schlechten Kabel-Verbindung.
 - **RF CHECK:** P2-Zeilen jetzt für alle sechs Frequenzen (1, 10, 145, 435, 900, 1296 MHz).
 - **Marker** in SWR Chart, Smith und R + jX zeigt auch **|Z| und Phase** (upstream #70).
 
