@@ -178,12 +178,19 @@ int dt_f1_rfcheck(const char *rows[][2]) {
     if (i == 1) if_hz = d.if_hz;
     rows[n][0] = lab[i]; rows[n][1] = f1_rfc_txt[n]; n++;
   }
-  /* PORT 2 at all six frequencies (DM5CQ-9; 8 had the top three): with a cable PORT 1 -> PORT 2 it should be
-     well up where PORT 2 works. On HW 2.2 435, 900 and 1296 MHz read the same with and without the cable. */
+  /* PORT 2 at all six frequencies: the raw range (pp) and, DM5CQ-10, what the sweep really uses: the 5 kHz IF
+     part against the reference, as S21 in dB (rf_measure_s21, the same call as the sweep). HW 2.2 with a THRU
+     cable read pp 12870..23540 up to 1296 MHz, but the THRU step at 1-1.3 GHz said -51 dB: this shows which. */
   for (int i = 0; i < 6; i++) {
     static const char *const lab2[6] = {"P2 1 MHz", "P2 10 MHz", "P2 145 MHz", "P2 435 MHz", "P2 900 MHz", "P2 1296 MHz"};
     rf_set_freq(f1_rfc_hz[i]);
-    char *p = f1_rfc_txt[n]; memcpy(p, "PORT 2  ", 8); fmt_int(p + 8, rf_p2_pp());
+    int pp = rf_p2_pp();
+    cf_t t; float db = -99.0f;
+    if (rf_measure_s21(&t, 480, 0)) { float m = t.re * t.re + t.im * t.im; db = m > 1e-10f ? 10.0f * log10f(m) : -99.0f; }
+    char *p = f1_rfc_txt[n]; memcpy(p, "pp ", 3); p = fmt_int(p + 3, pp); memcpy(p, "  ", 2); p += 2;
+    int d10 = (int)(db * 10.0f + (db < 0 ? -0.5f : 0.5f));
+    if (d10 < 0) { *p++ = '-'; d10 = -d10; }
+    p = fmt_int(p, d10 / 10); *p++ = '.'; *p++ = (char)('0' + d10 % 10); memcpy(p, " dB", 4);
     rows[n][0] = lab2[i]; rows[n][1] = f1_rfc_txt[n]; n++;
   }
   { char *p = f1_rfc_txt[n]; p = fmt_int(p, (int32_t)(5000.0f + if_hz)); memcpy(p, " Hz", 4);
