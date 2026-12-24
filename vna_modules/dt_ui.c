@@ -160,7 +160,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V0.2-DM5CQ-10"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
+#define DT_FV2_VERSION "V0.2-DM5CQ-11"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -2665,26 +2665,24 @@ static void dt_thru_measure(void) {
   // tracking term, which is as large as an OPEN reads on this unit at this frequency, so a weak
   // generator (above 900 MHz) is not taken for a missing cable.
   int n = sweep_points, weak = 0;
+#ifdef DT_F1
+  // DM5CQ-11: on the original NanoVNA-F PORT 2 is judged on its own. RF CHECK on HW 2.2 read the raw
+  // S21 (PORT 2 / reference at 5 kHz) as -5 to -8 dB with a THRU cable from 1 to 1296 MHz, and -46 dB or
+  // less without it. Against the reflection tracking term, as on the F V2, 1-1.3 GHz was refused at
+  // "-50 dB" with the cable on. So: a point is weak under -25 dB raw. Shown is the mean raw level.
+  float sum = 0;
+  for (int i = 0; i < n; i++) {
+    const float *t = cal_data[CAL_THRU][i];
+    float tt = t[0] * t[0] + t[1] * t[1];
+    if (tt < 3.16e-3f) weak++;                     // -25 dB
+    float r = tt > 1e-10f ? 10.0f * log10f(tt) : -99.0f;
+    sum += r;
+  }
+  { float av = n ? sum / n : -199.0f; dt_thru_db = (int)(av < 0 ? av - 0.5f : av + 0.5f); }
+#else
   for (int i = 0; i < n; i++) {
     const float *t = cal_data[CAL_THRU][i], *e = cal_data[ETERM_ER][i];
-    // (DM5CQ-9: the -50 dB of V8 above 1 GHz is gone again: RF CHECK showed PORT 2 hears nothing at 435,
-    // 900 and 1296 MHz on HW 2.2, cable or not, so the lower limit only let noise through as a THRU)
     if (t[0] * t[0] + t[1] * t[1] < 1e-3f * (e[0] * e[0] + e[1] * e[1])) weak++;
-  }
-#ifdef DT_F1
-  {
-    // DM5CQ-9 (after upstream's DeepVNA): how far PORT 2 sits below the reflection tracking term, the mean of
-    // the points' dB over the sweep (no sorting buffer: RAM is short), shown beside "no signal" to report it
-    float sum = 0; int m = 0;
-    for (int i = 0; i < n; i++) {
-      const float *t = cal_data[CAL_THRU][i], *e = cal_data[ETERM_ER][i];
-      float tt = t[0] * t[0] + t[1] * t[1], ee = e[0] * e[0] + e[1] * e[1];
-      if (!(ee > 0)) continue;
-      float r = tt > 0 ? 10.0f * log10f(tt / ee) : -99.0f;
-      sum += r < -99.0f ? -99.0f : r; m++;
-    }
-    float av = m ? sum / m : -199.0f;
-    dt_thru_db = (int)(av < 0 ? av - 0.5f : av + 0.5f);
   }
 #endif
   if (weak > n / 2) { dt_thru_arm(); U.cal_warn = 6; U.dirty = true; return; }   // not kept

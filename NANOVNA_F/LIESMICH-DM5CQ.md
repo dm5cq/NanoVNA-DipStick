@@ -1,6 +1,6 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-10`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V0.2-DM5CQ-11`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
@@ -134,6 +134,12 @@ für 1–1,3 GHz meldet aber „no signal −51 dB“. RF CHECK zeigt deshalb in
 den Teil bei der 5-kHz-Zwischenfrequenz, mit dem auch die Messung rechnet (gleicher Aufruf wie im Sweep).
 Mit Kabel sollte dort etwa 0 bis −10 dB stehen. Steht bei 1296 MHz viel weniger, kommt das Signal an PORT 2 nicht auf der
 richtigen Frequenz an (Oberwellen-Betrieb), und der Fehler liegt im Empfangsweg, nicht im Kabel.
+
+**Version 11 (Korrektur THRU 23 cm):** RF CHECK mit Version 10 (HW 2.2): S21 mit THRU-Kabel −6,3 / −6,3 / −6,3 / −7,5 /
+−8,0 / −5,4 dB bei 1 / 10 / 145 / 435 / 900 / 1296 MHz, ohne Kabel −99 / −99 / −78 / −71 / −50 / −46 dB. PORT 2 geht also
+bis 1,3 GHz. Der THRU-Schritt verglich PORT 2 aber mit dem Reflexions-Term der Kalibrierung (Regel vom F V2) und lehnte
+1–1,3 GHz mit „−50 dB“ ab. Jetzt wird PORT 2 für sich bewertet: ein Punkt gilt als zu schwach unter −25 dB, und neben
+„no signal“ steht der gemessene PORT-2-Pegel selbst.
 
 **Test-Checkliste und Kurzanleitung zum Ausdrucken (PDF):** `dm5cq/NanoVNA-F_DipStick-DM5CQ_Testcheckliste_DE.pdf`,
 englisch `dm5cq/NanoVNA-F_DipStick-DM5CQ_Test-Checklist_EN.pdf` (erzeugt mit `tools/dm5cq/guide/make_guide.py`).
