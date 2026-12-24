@@ -1611,9 +1611,26 @@ static void build_rx_chart(const dt_model_t *m) {
   for (unsigned i = 0; i < sizeof scales / sizeof scales[0]; i++) if (mx <= scales[i]) { s = scales[i]; break; }
   int y0 = DT_CHART_PY, h = DT_CHART_PH, mid = y0 + h / 2;
   #define RY(v) rx_chart_y(v, s)
+#ifdef DT_F1
+  // DM5CQ-12: a grid as easy to see as the Smith chart's: lines at every quarter of the scale (dashed
+  // between the halves), ten across, and the zero line 2 px
+  for (int k = 1; k < 10; k++) dt_vdash(DT_CHART_PX + DT_CHART_PW * k / 10, y0 + 1, h - 2, 1, 4, 4, T->border);
+  dt_hdash(DT_CHART_PX, RY(s / 4), DT_CHART_PW, 1, 4, 4, T->border);
+  dt_hdash(DT_CHART_PX, RY(-s / 4), DT_CHART_PW, 1, 4, 4, T->border);
+  dt_hdash(DT_CHART_PX, RY(3 * s / 4), DT_CHART_PW, 1, 4, 4, T->border);
+  dt_hdash(DT_CHART_PX, RY(-3 * s / 4), DT_CHART_PW, 1, 4, 4, T->border);
+  dt_hline(DT_CHART_PX, RY(s / 2), DT_CHART_PW, 1, T->muted);
+  dt_hline(DT_CHART_PX, RY(-s / 2), DT_CHART_PW, 1, T->muted);
+  dt_hline(DT_CHART_PX, mid - 1, DT_CHART_PW, 2, T->muted);
+  // X in its own colour where R and the text colour look alike: CONTRAST (both white) takes yellow,
+  // PHOSPHOR (two greens) white
+  dt_color_t xc = T == &dt_themes[5] ? DT_RGB(255, 230, 0) : T == &dt_themes[3] ? DT_RGB(255, 255, 255) : T->text;
+#else
+  dt_color_t xc = T->text;
   dt_hline(DT_CHART_PX, mid, DT_CHART_PW, 1, T->border);
   dt_hline(DT_CHART_PX, RY(s / 2), DT_CHART_PW, 1, T->rule);
   dt_hline(DT_CHART_PX, RY(-s / 2), DT_CHART_PW, 1, T->rule);
+#endif
   char b[12], *p = b;
   *p++ = '+'; p = dt_fmt_uint(p, (uint32_t)s); cat(p, " " OHM);
   dt_text(DT_CHART_PX + DT_CHART_PW - 4, y0 + 3, &dt_font_small, T->muted, DT_RIGHT, dt_strdup(b));
@@ -1623,11 +1640,15 @@ static void build_rx_chart(const dt_model_t *m) {
   int ly = y0 + h - 16;                               // legend, bottom left
   dt_rect(DT_CHART_PX + 6, ly + 6, 14, 3, T->trace_color);
   dt_text(DT_CHART_PX + 24, ly, &dt_font_small, T->trace_color, DT_LEFT, "R");
-  dt_rect(DT_CHART_PX + 42, ly + 6, 14, 3, T->text);
-  dt_text(DT_CHART_PX + 60, ly, &dt_font_small, T->text, DT_LEFT, "X");
+  dt_rect(DT_CHART_PX + 42, ly + 6, 14, 3, xc);
+  dt_text(DT_CHART_PX + 60, ly, &dt_font_small, xc, DT_LEFT, "X");
   if (m->chart_n >= 2) {
     for (int i = 0; i < m->chart_n; i++) { dt_pts[2 * i] = chart_x(m, i); dt_pts[2 * i + 1] = RY(m->cb[i]); }
-    dt_polyline(dt_pts, m->chart_n, 2, T->text);
+#ifdef DT_F1
+    dt_polyline(dt_pts, m->chart_n, 3, xc);
+#else
+    dt_polyline(dt_pts, m->chart_n, 2, xc);
+#endif
     for (int i = 0; i < m->chart_n; i++) { dt_pts[2 * i] = chart_x(m, i); dt_pts[2 * i + 1] = RY(m->ca[i]); }
     dt_polyline(dt_pts, m->chart_n, DT_TRACE_W, T->trace_color);
 #ifdef DT_RES_MARK

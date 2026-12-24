@@ -341,10 +341,16 @@ static int caldata_save(int id) {
 static void caldata_clear(int id) {                 // CLEAR in Calibrate, and a whole range replacing what is inside it
   if (id >= 0 && id < SAVEAREA_MAX) flash2_erase(SLOT_ADDR(id), 0x2000);
 }
+#ifdef DT_F1
+static int8_t dt_loaded_slot = -1;                  // DM5CQ-12: which slot is in use, for RE-CAL
+#endif
 static int load_properties(int id) {
   const properties_t *p = get_properties(id);
   if (!p) return -1;
   current_props = *p;
+#ifdef DT_F1
+  dt_loaded_slot = (int8_t)id;
+#endif
   dt_sweep_fresh = false;
   return 0;
 }
@@ -919,7 +925,7 @@ static int dt_dim_minutes(void) { return dt_dim_min[(config._spare & 0x3F) % 5];
 int  dt_f1_call_save(const char *s);
 int  dt_f1_log_add(const char *band, uint16_t saved_seq, float swr, uint32_t f_dip);
 int  dt_f1_log_name(uint16_t seq, const char *s);
-void dt_f1_cal_done(void);
+void dt_f1_cal_done(int slot);
 int  dt_f1_cal_drift(void);
 const char *dt_f1_saved_name(uint16_t saved_seq);
 void dt_f1_beep(uint32_t hz, uint32_t ms);

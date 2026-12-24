@@ -23,7 +23,9 @@
 typedef struct {
   uint32_t magic;
   char call[12];
+  int8_t cal_temp[8];                  /* DM5CQ-12: processor C when each calibration slot was made; -128 none */
 } f1_call_t;
+#define F1_TEMP_NONE (-128)
 
 /* One saved measurement. The PC turns it into a picture, a CSV table and a Touchstone .s1p file. */
 typedef struct {
@@ -52,13 +54,26 @@ static void f1_call_load(void) {
   dt_owner[n] = 0;
 }
 
+/* The record as it stands, ready to change: an old one (before DM5CQ-12, 16 bytes) has no temperatures */
+static void f1_call_get(f1_call_t *c) {
+  const f1_call_t *o = (const f1_call_t *)F1_CALL_ADDR;
+  memset(c, 0, sizeof *c);
+  c->magic = F1_CALL_MAGIC;
+  for (int i = 0; i < 8; i++) c->cal_temp[i] = F1_TEMP_NONE;
+  if (o->magic != F1_CALL_MAGIC) return;
+  memcpy(c->call, o->call, sizeof c->call);
+  for (int i = 0; i < 8; i++) if ((uint8_t)o->cal_temp[i] != 0xFF) c->cal_temp[i] = o->cal_temp[i];
+}
+static int f1_call_put(const f1_call_t *c) {
+  if (!flash2_erase(F1_CALL_ADDR, FLASH2_SECTOR)) return 0;
+  return flash2_write(F1_CALL_ADDR, c, sizeof *c);
+}
 int dt_f1_call_save(const char *s) {
   f1_call_t c;
-  memset(&c, 0, sizeof c);
-  c.magic = F1_CALL_MAGIC;
+  f1_call_get(&c);
+  memset(c.call, 0, sizeof c.call);
   for (int i = 0; i < 11 && s[i]; i++) c.call[i] = s[i];
-  if (!flash2_erase(F1_CALL_ADDR, FLASH2_SECTOR)) return 0;
-  if (!flash2_write(F1_CALL_ADDR, &c, sizeof c)) return 0;
+  if (!f1_call_put(&c)) return 0;
   f1_call_load();
   if (!s[0]) dt_owner[0] = 0;
   return 1;
@@ -132,19 +147,35 @@ const char *dt_f1_saved_name(uint16_t saved_seq) {
   return n ? out : 0;
 }
 
-/* DM5CQ-7: a calibration fits the temperature it was made at. The processor's temperature when the last
-   calibration was made (or at switch-on), and whether it has moved 10 C or more since (checked every 30 s). */
-static int16_t f1_cal_temp = -100, f1_temp_now = -100;
+/* A calibration fits the temperature it was made at. DM5CQ-12: the processor's temperature is kept in flash
+   with each calibration slot (with the call sign), so RE-CAL compares with the calibration in use even after
+   switching off. A slot made before DM5CQ-12 has none: then the temperature at switch-on stands in, as in -7.
+   Checked every 30 s; RE-CAL at 10 C or more either way. */
+static int16_t f1_boot_temp = -100, f1_temp_now = -100;
 static uint32_t f1_temp_ms;
 static int f1_temp_c(void) { int mv = rf_chip_temp_mv(); return mv ? 25 + (1430 - mv) * 10 / 43 : -100; }
-void dt_f1_cal_done(void) { f1_cal_temp = (int16_t)f1_temp_c(); f1_temp_now = f1_cal_temp; f1_temp_ms = now_ms(); }
+void dt_f1_cal_done(int slot) {
+  int t = f1_temp_c();
+  f1_temp_now = (int16_t)t; f1_temp_ms = now_ms() | 1u;
+  if (slot < 0 || slot >= 8 || t == -100) return;
+  f1_call_t c;
+  f1_call_get(&c);
+  c.cal_temp[slot] = (int8_t)(t < -100 ? -100 : t > 127 ? 127 : t);
+  f1_call_put(&c);
+}
 int dt_f1_cal_drift(void) {
   if (!f1_temp_ms || now_ms() - f1_temp_ms >= 30000u) {
     f1_temp_now = (int16_t)f1_temp_c(); f1_temp_ms = now_ms() | 1u;
-    if (f1_cal_temp == -100) f1_cal_temp = f1_temp_now;
+    if (f1_boot_temp == -100) f1_boot_temp = f1_temp_now;
   }
-  if (f1_cal_temp == -100 || f1_temp_now == -100) return 0;
-  int d = f1_temp_now - f1_cal_temp;
+  int ref = f1_boot_temp;
+  const f1_call_t *c = (const f1_call_t *)F1_CALL_ADDR;
+  if (c->magic == F1_CALL_MAGIC && dt_loaded_slot >= 0 && dt_loaded_slot < 8) {
+    int8_t t = c->cal_temp[dt_loaded_slot];
+    if ((uint8_t)t != 0xFF && t != F1_TEMP_NONE) ref = t;
+  }
+  if (ref == -100 || f1_temp_now == -100) return 0;
+  int d = f1_temp_now - ref;
   return d >= 10 || d <= -10;
 }
 

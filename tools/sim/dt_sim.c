@@ -176,7 +176,8 @@ static uint16_t sim_log_saved[64]; static char sim_log_nm[64][14];
 int dt_f1_log_add(const char *band, uint16_t saved_seq, float swr, uint32_t f_dip) { (void)band; (void)swr; (void)f_dip;
   ++sim_logs; if (sim_logs < 64) { sim_log_saved[sim_logs] = saved_seq; sim_log_nm[sim_logs][0] = 0; } return sim_logs; }
 static int sim_drift, sim_cal_done;
-void dt_f1_cal_done(void) { sim_cal_done++; sim_drift = 0; }
+static int8_t dt_loaded_slot = -1;
+void dt_f1_cal_done(int slot) { (void)slot; sim_cal_done++; sim_drift = 0; }
 int dt_f1_cal_drift(void) { return sim_drift; }
 int dt_f1_log_name(uint16_t seq, const char *s) { if (seq < 64) { strncpy(sim_log_nm[seq], s, 12); sim_log_nm[seq][12] = 0; } return 1; }
 const char *dt_f1_saved_name(uint16_t saved_seq) {

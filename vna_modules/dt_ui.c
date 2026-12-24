@@ -160,7 +160,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V0.2-DM5CQ-11"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
+#define DT_FV2_VERSION "V1.0-DM5CQ-RC1"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -2138,7 +2138,7 @@ static void dt_cal_advance(void) {
   U.cal_inner = 0;
 #endif
 #ifdef DT_F1
-  if (!U.cal_save_bad) dt_f1_cal_done();           // DM5CQ-7: the temperature this calibration was made at
+  if (!U.cal_save_bad) { dt_f1_cal_done(slot); dt_loaded_slot = (int8_t)slot; }   // DM5CQ-12: its temperature, kept in flash
 #endif
 #ifdef DT_S21
   // PORT 2: the THRU step comes next, and may be skipped. The calibration is complete and saved
