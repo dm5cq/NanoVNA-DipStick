@@ -17,7 +17,7 @@ SRCS    = check.c ../NANOVNA_F_V2/hw.c ../NANOVNA_F_V2/startup.c ../NANOVNA_F_V2
 OUT     = build/NanoVNA-F_DipStick-check-$(VERSION)
 
 # The DipStick build itself (experimental, never run on a unit): make dipstick
-DS_VERSION = V1.0-DM5CQ-RC11
+DS_VERSION = V1.0-DM5CQ-RC12
 # DM5CQ fork: the USB console with its interrupt (as Rev.C, S11 only, smaller queue: 64 KB RAM), brightness,
 # dimming, charge mark, 23 cm gain step and SWR under 2 in green. Built for size (-Os): the stock
 # bootloader takes at most 160 KB (163,840 bytes, measured on HW 2.2), the check below stops a bigger file.

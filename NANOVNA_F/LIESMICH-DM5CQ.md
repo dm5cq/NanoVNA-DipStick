@@ -1,6 +1,6 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V1.0-DM5CQ-RC11`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V1.0-DM5CQ-RC12`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
@@ -189,6 +189,12 @@ Kalibrierung ergab an offenem PORT 1 „Z −30 − j12 Ω“ und einen falschen
   Messung, und die zwei passenden zählen. Ein Kalibrier-Schritt dauert dadurch etwa doppelt so lang.
 - **Nach dem Aufspielen von RC11 bitte alle Bereiche neu kalibrieren.** Ältere Kalibrierungen können einen solchen
   Null-Punkt enthalten.
+
+**RC12:** Das komplette Zurücksetzen von Frequenz-Chip und Codec vor jedem Sweep (RC9) ist wieder **entfernt**. Damit
+stimmte PORT 1 nicht mehr: frische Kalibrierung, 50-Ω-Last, auf 10 m SWR 2,32 bei 21,6 Ω, auf anderen Bändern
+1,00 bis 1,05 von Sweep zu Sweep. Bis RC8 zeigte dieselbe Last auf allen Bändern 1,00 bei 50,0 Ω. Es bleiben: der
+Weckruf für PORT 2 (RC8), das zweite Messen eines falsch aussehenden Kalibrier-Schritts (RC10) und das Wiederholen
+einer Messung ohne Daten mit doppelt gemessenen Kalibrierpunkten (RC11). **Nach dem Aufspielen bitte neu kalibrieren.**
 
 Wenn die ganze Checkliste (DE/EN) auf HW 2.2 GO ist, wird dieser Stand als **V1.0-DM5CQ** veröffentlicht
 (nur die Versionsnummer ändert sich).

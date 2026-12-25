@@ -32,7 +32,7 @@ typedef struct {
 #define RF_LF_LIMIT 135000000u            /* below this the Si5351 is the source */
 #endif
 int  rf_init(void);                       /* returns RF_* flags */
-void rf_fresh(void);                      /* DM5CQ RC9 (F1): Si5351 and codec set up from scratch at the next frequency */
+void rf_fresh(void);                      /* DM5CQ RC12 (F1): a fresh sample count only (RC9's full reset disturbed PORT 1) */
 void rf_p2_wake(void);                    /* DM5CQ RC8 (F1): read PORT 2 at 143-147 MHz first; it goes deaf otherwise */
 void rf_set_freq(uint32_t hz);            /* 50 kHz .. 3 GHz; waits for the source to settle */
 void rf_measure(rf_meas_t *m, uint32_t nsamp);   /* nsamp: whole IF cycles (RF_ADC_HZ / 1000 = 1 ms) */
