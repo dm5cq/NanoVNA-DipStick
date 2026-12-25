@@ -1,6 +1,6 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V1.0-DM5CQ-RC13`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V1.0-DM5CQ`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
@@ -202,8 +202,13 @@ Kalibrierung (z. B. für 10 m oder 12 m) gewann deshalb auch nach frischem HF AL
 VHF/UHF, LoRa/33cm) die hier gemachten engeren Kalibrierungen innerhalb dieses Bereichs. Übernommene Kalibrierungen
 der Original-Firmware bleiben.
 
-Wenn die ganze Checkliste (DE/EN) auf HW 2.2 GO ist, wird dieser Stand als **V1.0-DM5CQ** veröffentlicht
-(nur die Versionsnummer ändert sich).
+**V1.0-DM5CQ:** der Stand von RC13, nur mit neuer Versionsnummer. Dazu gibt es einen **Quickguide** (so misst du richtig)
+und eine **Funktionsliste**, je deutsch und englisch. Wichtig: **Last und THRU-Kabel zuerst mit RF CHECK prüfen.**
+Eine Last ohne Kontakt am Mittelstift sah im Test aus wie ein offener Port und machte jede Kalibrierung falsch
+(SWR 1,40–1,53 statt 1,00). **Nach dem Aufspielen alle Bereiche neu kalibrieren.**
+
+**Quickguide und Funktionsliste (PDF):** `dm5cq/NanoVNA-F_DipStick-DM5CQ_Quickguide_DE.pdf` / `_EN.pdf`,
+`dm5cq/NanoVNA-F_DipStick-DM5CQ_Funktionsliste_DE.pdf` / `_Function-List_EN.pdf` (erzeugt mit `tools/dm5cq/guide/make_docs.py`).
 
 **Test-Checkliste und Kurzanleitung zum Ausdrucken (PDF):** `dm5cq/NanoVNA-F_DipStick-DM5CQ_Testcheckliste_DE.pdf`,
 englisch `dm5cq/NanoVNA-F_DipStick-DM5CQ_Test-Checklist_EN.pdf` (erzeugt mit `tools/dm5cq/guide/make_guide.py`).
