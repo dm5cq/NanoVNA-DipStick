@@ -62,8 +62,11 @@ static void dt_call_open(void);
 static void dt_rfc_run(void);
 static void dt_touch_repeat(int k);
 static char dt_call_buf[14];                       // the call sign being typed (or a name, DM5CQ-7)
+#ifdef DT_F1
 static int16_t dt_thru_chk_mhz, dt_thru_mid_db, dt_thru_chk_db; static uint16_t dt_thru_pp, dt_thru_good, dt_thru_n, dt_thru_good_lo, dt_thru_good_hi;   // DM5CQ RC3/RC4
 int dt_f1_thru_probe(freq_t f, int *pp);
+#define DT_F1_P2_MAX 1000000000u                  // DM5CQ RC6: PORT 2 measures below this only (see dt_s21_need)
+#endif
 static int dt_thru_db = -199;                      // DM5CQ-9: the last THRU's level against the bridge, dB (median)
 static uint8_t dt_save_err;                        // DM5CQ-9: SAVE found no complete sweep: "NOT SAVED"
 static uint8_t dt_name_mode;                       // DM5CQ-7: 1 = the keyboard names a saved measurement
@@ -162,7 +165,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V1.0-DM5CQ-RC5"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
+#define DT_FV2_VERSION "V1.0-DM5CQ-RC6"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -1219,7 +1222,6 @@ static void dt_build_model(void) {
       M.thru_db = dt_thru_db;
       M.thru_chk_mhz = U.cal_warn ? dt_thru_chk_mhz : 0; M.thru_mid_db = dt_thru_mid_db;
       M.thru_chk_db = dt_thru_chk_db; M.thru_pp = dt_thru_pp;
-      M.thru_p1 = dt_thru_pass1_good; M.thru_p2 = dt_thru_pass2_good; M.thru_pass2 = dt_thru_pass2;
       M.thru_good = dt_thru_good; M.thru_n = dt_thru_n; M.thru_good_lo = dt_thru_good_lo; M.thru_good_hi = dt_thru_good_hi;
 #endif
       // After the three steps it can be skipped. Opened from a PORT 2 screen there is nothing to
@@ -1417,7 +1419,7 @@ static void dt_build_model(void) {
       if (U.s21_need) {
         M.cal = -1;
         if (U.s21_need == 1) M.s21_cal = dt_slot_name(dt_s21_cal(0));
-        dt_set_keys("BACK", U.s21_need == 1 ? "THRU" : "CAL", NULL, NULL);
+        dt_set_keys("BACK", U.s21_need == 1 ? "THRU" : U.s21_need == 3 ? NULL : "CAL", NULL, NULL);
         break;
       }
       if (U.have && sweep_points >= 2) {
@@ -1483,7 +1485,7 @@ static void dt_build_model(void) {
     M.s21_need = U.s21_need;
     if (U.s21_need) {
       if (U.s21_need == 1) M.s21_cal = dt_slot_name(dt_s21_cal(0));
-      dt_set_keys("BACK", U.s21_need == 1 ? "THRU" : "CAL", NULL, NULL);
+      dt_set_keys("BACK", U.s21_need == 1 ? "THRU" : U.s21_need == 3 ? NULL : "CAL", NULL, NULL);
       break;
     }
     M.fl_busy = U.fl_busy; M.fl_state = U.fl_state;
@@ -2149,7 +2151,12 @@ static void dt_cal_advance(void) {
 #ifdef DT_S21
   // PORT 2: the THRU step comes next, and may be skipped. The calibration is complete and saved
   // already, so skipping it (or switching off here) loses nothing.
-  if (!U.cal_save_bad) { U.thru_slot = (int8_t)slot; U.thru_ret = 0; U.cal_step = 3; U.dirty = true; return; }
+#ifdef DT_F1
+  if (!U.cal_save_bad && cal_frequency0 < DT_F1_P2_MAX)   // RC6: no THRU step from 1 GHz up
+#else
+  if (!U.cal_save_bad)
+#endif
+    { U.thru_slot = (int8_t)slot; U.thru_ret = 0; U.cal_step = 3; U.dirty = true; return; }
 #endif
   dt_go(V_CAL_DONE, 0);
 }
@@ -2584,7 +2591,15 @@ static int dt_s21_cal(int thru) {
   return dt_s21_slot(l, h, wl, wh, thru);
 }
 // 0 ready, 1 the band's calibration has no THRU step, 2 nothing calibrated covers the band
-static uint8_t dt_s21_need(void) { return dt_s21_cal(1) >= 0 ? 0 : dt_s21_cal(0) >= 0 ? 1 : 2; }
+// DM5CQ RC6 (original NanoVNA-F, HW 2.2): 3, PORT 2 does not measure from 1 GHz up. With a good THRU cable the
+// THRU step heard 0 of 201 points at 1-1.3 GHz, while SWR there read 1.00 on a 50 ohm load. So Loss / Gain and
+// Filter Check are not offered for a band from 1 GHz up, and no THRU step is taken for such a calibration.
+static uint8_t dt_s21_need(void) {
+#ifdef DT_F1
+  if (U.view != V_CHOKE && dt_band >= 0 && dt_band_lo(dt_band) >= DT_F1_P2_MAX) return 3;
+#endif
+  return dt_s21_cal(1) >= 0 ? 0 : dt_s21_cal(0) >= 0 ? 1 : 2;
+}
 
 // The live sweep of Loss / Gain for the band in use: the band as Antenna Check sweeps it, or
 // wide, as far as the calibration reaches. Without a THRU step the band is left as it is.
@@ -2722,6 +2737,7 @@ static void dt_thru_measure(void) {
 
 // What a PORT 2 screen cannot work without: the THRU step, or first a calibration for the band
 static void dt_s21_fix(uint8_t view) {
+  if (U.s21_need == 3) return;                     // RC6: nothing to fix: PORT 2 does not go that high
   if (U.s21_need == 1) { dt_thru_open(view); return; }
   int sel = view == V_CHOKE ? U.sel >= DT_CHOKE_HF : DT_CAL_SEL_BAND; // Choke Check: HF ALL or VHF/UHF
   for (int i = 0; view != V_CHOKE && i < DT_CAL_WIDE; i++)

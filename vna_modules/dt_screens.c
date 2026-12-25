@@ -1191,9 +1191,13 @@ static void build_cal_step(const dt_model_t *m) {
       p = cat(b, "Put the cable on both ports, or "); p = cat(p, m->keys[0] ? m->keys[0] : "SKIP"); cat(p, ".");   // SKIP, or BACK to a PORT 2 screen
       dt_text(50, y + 16, &dt_font_body, T->para, DT_LEFT, dt_strdup(b));
 #ifdef DT_F1
-      if (m->thru_chk_mhz > 0) {                     // DM5CQ RC5: "1st pass 0 of 201, with reset 180"
-        char d[56], *q = cat(d, "1st pass "); q = dt_fmt_uint(q, m->thru_p1); q = cat(q, " of "); q = dt_fmt_uint(q, m->thru_n);
-        if (m->thru_pass2) { q = cat(q, ", Si5351 reset "); dt_fmt_uint(q, m->thru_p2); }
+      if (m->thru_chk_mhz > 0) {                     // DM5CQ RC3/RC4: "1150 MHz: step -76, CHECK -5, pp 15045"
+        char d[56], *q = dt_fmt_uint(d, (uint32_t)m->thru_chk_mhz); q = cat(q, " MHz: step ");
+        if (m->thru_mid_db < 0) q = cat(q, MINUS);
+        q = dt_fmt_uint(q, (uint32_t)(m->thru_mid_db < 0 ? -m->thru_mid_db : m->thru_mid_db)); q = cat(q, ", CHECK ");
+        if (m->thru_chk_db < 0) q = cat(q, MINUS);
+        q = dt_fmt_uint(q, (uint32_t)(m->thru_chk_db < 0 ? -m->thru_chk_db : m->thru_chk_db)); q = cat(q, ", pp ");
+        dt_fmt_uint(q, m->thru_pp);
         dt_text(50, y + 36, &dt_font_small, T->muted, DT_LEFT, dt_strdup(d));
         q = cat(d, "PORT 2 hears "); q = dt_fmt_uint(q, m->thru_good); q = cat(q, " of "); q = dt_fmt_uint(q, m->thru_n);   // RC4
         if (m->thru_good) {
@@ -1678,9 +1682,10 @@ static void build_rx_chart(const dt_model_t *m) {
 // The H4, as released in DT-2.0. (It has the fault described below as well: its first message
 // takes three lines too. Left as released here; to be fixed in the H4's next version.)
 static void s21_need(const dt_model_t *m, int y) {
-  dt_text(18, y, &dt_font_big, T->warn, DT_LEFT, m->s21_need == 1 ? "Needs the THRU step" : "Not calibrated");
+  dt_text(18, y, &dt_font_big, T->warn, DT_LEFT, m->s21_need == 1 ? "Needs the THRU step" : m->s21_need == 3 ? "Not above 1 GHz" : "Not calibrated");
   int h = wrap(18, y + 34, DT_W - 36, &dt_font_body, T->para, m->s21_need == 1 ?
                "PORT 1 and PORT 2 have not been calibrated together. Press THRU: one reading, with a cable joining the two ports." :
+               m->s21_need == 3 ? "PORT 2 does not measure from 1 GHz up on this NanoVNA-F. SWR, Smith and R+jX on PORT 1 work here." :
                "No calibration covers this band. Press CAL: the three steps on PORT 1, then the THRU step.", 18);
   if (m->s21_need == 1 && m->s21_cal) row(y + 34 + h + 14, 29, "IT IS ADDED TO", m->s21_cal, T->text);
 }
@@ -1694,11 +1699,12 @@ static void s21_need(const dt_model_t *m, int top, int card_h, dt_color_t bar) {
   int y = top + 12;
   const char *msg = m->s21_need == 1 ?
                "PORT 1 and PORT 2 have not been calibrated together. Press THRU: one reading, with a cable joining the two ports." :
+               m->s21_need == 3 ? "PORT 2 does not measure from 1 GHz up on this NanoVNA-F. SWR, Smith and R+jX on PORT 1 work here." :
                "No calibration covers this band. Press CAL: the three steps on PORT 1, then the THRU step.";
   int h = wrap(18, y + 34, DT_W - 36, &dt_font_body, T->para, msg, 18);
   if (12 + 34 + h + 6 > card_h) card_h = 12 + 34 + h + 6;
   highlight(top, card_h, bar);
-  dt_text(18, y, &dt_font_big, T->warn, DT_LEFT, m->s21_need == 1 ? "Needs the THRU step" : "Not calibrated");
+  dt_text(18, y, &dt_font_big, T->warn, DT_LEFT, m->s21_need == 1 ? "Needs the THRU step" : m->s21_need == 3 ? "Not above 1 GHz" : "Not calibrated");
   wrap(18, y + 34, DT_W - 36, &dt_font_body, T->para, msg, 18);
   if (m->s21_need == 1 && m->s21_cal) row(y + 34 + h + 14, 29, "IT IS ADDED TO", m->s21_cal, T->text);
 }

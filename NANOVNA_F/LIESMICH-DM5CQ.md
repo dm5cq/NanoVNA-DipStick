@@ -1,6 +1,6 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V1.0-DM5CQ-RC1`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V1.0-DM5CQ-RC6`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
@@ -148,8 +148,26 @@ Alles aus V0.2-DM5CQ-1 bis -11, dazu:
   Temperatur beim Einschalten.
 - **R + jX Chart:** Gitter wie beim Smith-Diagramm gut sichtbar (Viertel-Linien, zehn senkrechte Linien, Null-Linie 2 px).
   X hat bei CONTRAST eine eigene Farbe (gelb statt weiß wie R), bei PHOSPHOR weiß statt grün; X-Linie 3 px.
-- Wenn die ganze Checkliste (DE/EN) auf HW 2.2 GO ist, wird genau dieser Stand als **V1.0-DM5CQ** veröffentlicht
-  (nur die Versionsnummer ändert sich).
+
+**RC2 bis RC6 (Tests auf HW 2.2, 25.12.2026)**
+- **PORT 2 misst nur bis 1 GHz.** Mit gutem THRU-Kabel hörte der THRU-Schritt bei 1–1,3 GHz keinen einzigen von
+  201 Punkten („PORT 2 hears 0 of 201“), auch nicht mit der Messweise von RF CHECK. SWR an PORT 1 ist dort aber
+  verlässlich (50-Ω-Last: 1,00 bei 49,9 Ω). Deshalb ab RC6:
+  - Kalibrieren von **1–1,3 GHz** endet nach OPEN, SHORT, LOAD. **Kein THRU-Schritt.**
+  - **Loss / Gain** und **Filter Check** zeigen für Bänder ab 1 GHz (23 cm, ADS-B 1090) „Not above 1 GHz“, nur BACK.
+  - **SWR, Smith, R+jX und Antenna Check** gehen auf 23 cm wie bisher.
+  - In NanoVNA-Saver ist S21 nur bis 1 GHz verlässlich.
+  - Bis 1 GHz (HF, VHF/UHF, LoRa/33 cm) bleibt PORT 2 wie gehabt: THRU angenommen, Loss / Gain 0,0 dB.
+- **THRU-Grenze −15 dB** (vorher −25 dB): Ein Kabel mit Wackelkontakt fällt beim Kalibrieren auf. Vorher ließ so ein
+  Kabel kapazitive Kopplung als THRU durch, danach zeigte Loss / Gain auf 6 m „+21 dB Gewinn“.
+- Der **THRU-Schritt** misst PORT 2 Punkt für Punkt wie RF CHECK (10 ms je Punkt).
+- Wird der THRU abgelehnt, stehen zwei **Diagnose-Zeilen** unter der Warnung: die Bereichsmitte so, wie der Schritt
+  und wie RF CHECK sie misst, mit Rohpegel (pp), und wie viele Punkte PORT 2 hörte, in welchem Bereich.
+- **Tipp aus den Tests:** Ein THRU-Kabel mit losem Innenleiter misst bei 1 MHz z. B. −56 dB statt −6 dB, bei
+  1296 MHz aber normal. Vor dem Kalibrieren mit RF CHECK prüfen: alle sechs P2-Werte sollen etwa −4 bis −8 dB zeigen.
+
+Wenn die ganze Checkliste (DE/EN) auf HW 2.2 GO ist, wird dieser Stand als **V1.0-DM5CQ** veröffentlicht
+(nur die Versionsnummer ändert sich).
 
 **Test-Checkliste und Kurzanleitung zum Ausdrucken (PDF):** `dm5cq/NanoVNA-F_DipStick-DM5CQ_Testcheckliste_DE.pdf`,
 englisch `dm5cq/NanoVNA-F_DipStick-DM5CQ_Test-Checklist_EN.pdf` (erzeugt mit `tools/dm5cq/guide/make_guide.py`).
@@ -175,10 +193,11 @@ Ton, Halten in Tune Mode, RF CHECK, Erkennung in NanoVNA-Saver. Bitte einmal dur
    Die Werte bitte mit den Fotos aus EasyVNA-TNG-F vergleichen.
 4. **PORT 2:** Calibrate mit OPEN, SHORT, LOAD und **THRU** (kurzes Kabel PORT 1 → PORT 2).
    Danach Advanced → Loss / Gain mit dem Kabel: etwa 0 dB? Ohne Kabel: tief (−40 dB oder weniger)?
+   Nur bis 1 GHz: Bei 1–1,3 GHz gibt es keinen THRU-Schritt, Loss / Gain auf 23 cm zeigt „Not above 1 GHz“.
 5. **Tune Mode:** piept es, wenn das SWR besser wird? „+“ gedrückt halten: wird es schneller?
 6. **Speichern:** in Antenna Check SAVE drücken. Am PC `messungen.html` in Chrome oder Edge öffnen,
    „Mit NanoVNA verbinden“, COM-Port wählen. Erscheint die Messung als Bild?
-7. **NanoVNA-Saver:** verbinden, einen Sweep machen (bis 1,3 GHz). Kommen S11 und S21?
+7. **NanoVNA-Saver:** verbinden, einen Sweep machen (bis 1,3 GHz). Kommen S11 und S21? (S21 nur bis 1 GHz verlässlich.)
    Optional mit Python: `python3 tools/fv2_shell_replay.py COM8` (braucht `pip install pyserial`).
 
 ## Technik

@@ -1,6 +1,6 @@
 # DipStick for the original NanoVNA-F (experimental)
 
-> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V1.0-DM5CQ-RC1`).** DipStick's screens, plus the parts
+> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V1.0-DM5CQ-RC6`).** DipStick's screens, plus the parts
 > that were worked out and checked on a NanoVNA-F **HW 2.2** (Deepelec) for
 > [EasyVNA-TNG-F](https://github.com/dm5cq/NanoVNA-N_2_EaesyVVA-TNG):
 >
@@ -8,7 +8,7 @@
 > |---|---|
 > | USB console (`DT_FV2_USB`) with its interrupt (vector 20); PC10 (D+ pull-up) made an output in usb_start (V0.2-DM5CQ-3: after a normal start the bootloader leaves it an input) | checked on HW 2.2 with V0.2-DM5CQ-3 (COM port) |
 > | Brightness, *Dim after*, charge mark `83%+`, 23 cm gain step | EasyVNA-TNG-F; checked on HW 2.2 |
-> | PORT 2 (S21) through the codec's IN1: THRU step, Loss / Gain, Filter Check, Choke Check | receiver code from EasyVNA-TNG-F (THRU 0 dB on HW 2.2); in DipStick new, simulator only |
+> | PORT 2 (S21) through the codec's IN1: THRU step, Loss / Gain, Filter Check, Choke Check | receiver code from EasyVNA-TNG-F; checked on HW 2.2 up to 1 GHz (Loss / Gain 0.0 dB on 10 m to 33 cm); not offered from 1 GHz up |
 > | SWR colours (green to 1.5, blue to 2.5, orange under 3, red from 3), curves 4 px coloured by SWR | new; simulator |
 > | Bolder, bigger small print (Atkinson 700, `dtfont.py ... 1.5 f1`), help in pages, CONTRAST and AMBER themes | new; simulator |
 > | Call sign with an on-screen keyboard (Settings), shown at start and on the main menu | new; simulator |
@@ -23,10 +23,13 @@
 > | V0.2-DM5CQ-10: RF CHECK's PORT 2 rows add S21 in dB from rf_measure_s21 (the IF part the sweep uses), next to the raw range: HW 2.2 reads a large PORT 2 range at 1296 MHz with a THRU cable, yet the THRU step at 1-1.3 GHz reports -51 dB | diagnostic; to be read on HW 2.2 |
 > | V0.2-DM5CQ-11: the THRU step judges PORT 2 on its own on the F (weak under -25 dB raw S21, the mean raw level shown with "no signal"), not against the reflection tracking term: RF CHECK on HW 2.2 read raw S21 -5.4 to -8.0 dB with a THRU cable from 1 to 1296 MHz and -46 dB or less without, yet the old rule refused 1-1.3 GHz | from HW 2.2 readings; to be checked on the unit |
 > | V1.0-DM5CQ-RC1: RE-CAL against the temperature stored with each calibration slot (in the call-sign record, so it survives switching off); R + jX chart grid as visible as the Smith chart's, X in its own colour in CONTRAST and PHOSPHOR | release candidate; full checklist on HW 2.2 before V1.0-DM5CQ |
+> | V1.0-DM5CQ-RC2 to RC6: **PORT 2 only up to 1 GHz.** On HW 2.2 the THRU step heard 0 of 201 points at 1-1.3 GHz with a good THRU cable, also measured the way RF CHECK measures, while SWR there read 1.00 on a 50 ohm load. So a 1-1.3 GHz calibration ends after LOAD (no THRU step), and Loss / Gain and Filter Check show "Not above 1 GHz" for bands from 1 GHz up (23 cm, ADS-B 1090); SWR, Smith, R+jX and Antenna Check work there as before. The THRU step reads PORT 2 point by point as RF CHECK does, refuses under -15 dB (was -25 dB: a THRU cable with a loose centre pin passed and gave "+21 dB gain" on 6 m), and when it refuses it shows the middle point as the step and as RF CHECK read it, with the raw range, and how many points PORT 2 heard, and where | from HW 2.2 readings (25.12.2026) |
 > | `info` answers `Board: NanoVNA-F` (NanoVNA-Saver's 1.5 GHz class, not F_V2), scan with mask 4 measures S21 | new; shell test |
 >
+> **Known limit (HW 2.2): PORT 2 (S21) measures up to 1 GHz only.** Above that, use PORT 1 (SWR, Smith, R+jX); in NanoVNA-Saver S21 is reliable up to 1 GHz only.
+>
 > All of V0.2-DM5CQ-4, -5 and -7 checked on HW 2.2 by DM5CQ ("alle Tests GO").
-> Built with `-Os`, 159,596 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
+> Built with `-Os`, 160,804 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
 > bootloader takes (measured on HW 2.2). Settings and calibrations of earlier builds are kept.
 > The simulator runs clean for this board (`-DDT_F1 -DDT_FV2_USB`, see LIESMICH-DM5CQ.md) and for all others.
 > HW 2.3/3.x owners please report in [issue #52](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/52).

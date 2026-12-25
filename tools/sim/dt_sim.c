@@ -180,7 +180,6 @@ static int8_t dt_loaded_slot = -1;
 void dt_f1_cal_done(int slot) { (void)slot; sim_cal_done++; sim_drift = 0; }
 int dt_f1_cal_drift(void) { return sim_drift; }
 int dt_f1_thru_probe(freq_t f, int *pp) { (void)f; *pp = 15045; return -6; }
-static uint16_t dt_thru_pass1_good, dt_thru_pass2_good; static uint8_t dt_thru_pass2;
 int dt_f1_log_name(uint16_t seq, const char *s) { if (seq < 64) { strncpy(sim_log_nm[seq], s, 12); sim_log_nm[seq][12] = 0; } return 1; }
 const char *dt_f1_saved_name(uint16_t saved_seq) {
   for (int i = sim_logs < 63 ? sim_logs : 63; i > 0; i--) if (sim_log_saved[i] == saved_seq) return sim_log_nm[i][0] ? sim_log_nm[i] : 0;
@@ -1150,7 +1149,7 @@ static int dt_sim_fv2(void) {
     {                                                     // RC4: the widest diagnostic lines still fit
       int16_t a = dt_thru_chk_mhz, b = dt_thru_mid_db, c = dt_thru_chk_db; uint16_t d = dt_thru_pp, e = dt_thru_good, f = dt_thru_good_lo, g = dt_thru_good_hi;
       dt_thru_chk_mhz = 1150; dt_thru_mid_db = -69; dt_thru_chk_db = -78; dt_thru_pp = 65535;
-      dt_thru_good = 200; dt_thru_good_lo = 1000; dt_thru_good_hi = 1300; dt_thru_pass1_good = 200; dt_thru_pass2_good = 201; dt_thru_pass2 = 1;
+      dt_thru_good = 200; dt_thru_good_lo = 1000; dt_thru_good_hi = 1300;
       dt_build_model(); dt_render(); expect("RC4: the widest THRU diagnostic fits", !dt_gfx_overflow()); snap("f1_thru_diag_wide");
       dt_thru_chk_mhz = a; dt_thru_mid_db = b; dt_thru_chk_db = c; dt_thru_pp = d; dt_thru_good = e; dt_thru_good_lo = f; dt_thru_good_hi = g;
       dt_build_model();
@@ -1158,6 +1157,26 @@ static int dt_sim_fv2(void) {
 #endif
     attached = PART_THRU; keyl("MEASURE AGAIN"); loop_once(); dt_build_model();
     expect("with the cable: saved with the THRU step, and Loss / Gain is live", U.view == V_CHART && !U.s21_need && (slots[0]._cal_status & CALSTAT_ET));
+#ifdef DT_F1
+    {                                                     // RC6: PORT 2 is not offered from 1 GHz up
+      int b23 = -1;
+      for (int i = 0; i < DT_BAND_COUNT; i++) if (!strcmp(dt_bands[i].name, "23cm")) b23 = i;
+      expect("RC6: 23cm is a band", b23 >= 0);
+      int ob = dt_band;
+      fv2_cal(3); dt_build_model();
+      expect("RC6: calibrating 1-1.3 GHz ends after LOAD, with no THRU step", U.view == V_CAL_DONE && slot_used[3] && !(slots[3]._cal_status & CALSTAT_ET) && !M.cal_thru);
+      dt_select_band(b23); dt_band = b23; dt_s21_open(V_CHART); dt_build_model();
+      expect("RC6: Loss / Gain on 23cm says PORT 2 does not go that high, with BACK alone",
+             U.view == V_CHART && U.s21_need == 3 && M.s21_need == 3 && !strcmp(M.keys[0], "BACK") && !M.keys[1]);
+      dt_render(); expect("RC6: that message fits", !dt_gfx_overflow()); snap("f1_loss_23cm_no_port2");
+      push(); dt_build_model(); expect("RC6: a push changes nothing there", U.view == V_CHART && U.s21_need == 3);
+      dt_s21_open(V_FILTER); dt_build_model();
+      expect("RC6: Filter Check on 23cm says the same", U.view == V_FILTER && M.s21_need == 3 && !M.keys[1]);
+      dt_render(); expect("RC6: the Filter Check message fits", !dt_gfx_overflow()); snap("f1_filter_23cm_no_port2");
+      dt_select_band(ob); dt_band = ob; dt_s21_open(V_CHART); dt_build_model();
+      expect("RC6: back on 40m, Loss / Gain is live again", U.view == V_CHART && !U.s21_need);
+    }
+#endif
     expect("the cable that was the THRU reads 0.0 dB", fabsf(M.loss_mk) < 0.05f && fabsf(M.loss_pk) < 0.05f);
     attached = PART_BPF; loop_once(); loop_once(); snap("fv2_loss_bpf");
     keyl("BACK");
