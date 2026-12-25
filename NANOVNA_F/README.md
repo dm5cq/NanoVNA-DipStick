@@ -1,6 +1,6 @@
 # DipStick for the original NanoVNA-F (experimental)
 
-> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V1.0-DM5CQ-RC6`).** DipStick's screens, plus the parts
+> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V1.0-DM5CQ-RC7`).** DipStick's screens, plus the parts
 > that were worked out and checked on a NanoVNA-F **HW 2.2** (Deepelec) for
 > [EasyVNA-TNG-F](https://github.com/dm5cq/NanoVNA-N_2_EaesyVVA-TNG):
 >
@@ -24,12 +24,13 @@
 > | V0.2-DM5CQ-11: the THRU step judges PORT 2 on its own on the F (weak under -25 dB raw S21, the mean raw level shown with "no signal"), not against the reflection tracking term: RF CHECK on HW 2.2 read raw S21 -5.4 to -8.0 dB with a THRU cable from 1 to 1296 MHz and -46 dB or less without, yet the old rule refused 1-1.3 GHz | from HW 2.2 readings; to be checked on the unit |
 > | V1.0-DM5CQ-RC1: RE-CAL against the temperature stored with each calibration slot (in the call-sign record, so it survives switching off); R + jX chart grid as visible as the Smith chart's, X in its own colour in CONTRAST and PHOSPHOR | release candidate; full checklist on HW 2.2 before V1.0-DM5CQ |
 > | V1.0-DM5CQ-RC2 to RC6: **PORT 2 only up to 1 GHz.** On HW 2.2 the THRU step heard 0 of 201 points at 1-1.3 GHz with a good THRU cable, also measured the way RF CHECK measures, while SWR there read 1.00 on a 50 ohm load. So a 1-1.3 GHz calibration ends after LOAD (no THRU step), and Loss / Gain and Filter Check show "Not above 1 GHz" for bands from 1 GHz up (23 cm, ADS-B 1090); SWR, Smith, R+jX and Antenna Check work there as before. The THRU step reads PORT 2 point by point as RF CHECK does, refuses under -15 dB (was -25 dB: a THRU cable with a loose centre pin passed and gave "+21 dB gain" on 6 m), and when it refuses it shows the middle point as the step and as RF CHECK read it, with the raw range, and how many points PORT 2 heard, and where | from HW 2.2 readings (25.12.2026) |
+> | V1.0-DM5CQ-RC7: after switching on, PORT 2 stayed deaf (Loss / Gain on PMR446 "at least 60 dB" with the THRU cable on) until it had once been read in the 2 m band; then it heard up to 900 MHz until switched off (repeatable on HW 2.2). Before the first PORT 2 reading after start-up the firmware now reads PORT 2 at five points from 143 to 147 MHz itself | from HW 2.2 readings; to be checked on the unit |
 > | `info` answers `Board: NanoVNA-F` (NanoVNA-Saver's 1.5 GHz class, not F_V2), scan with mask 4 measures S21 | new; shell test |
 >
 > **Known limit (HW 2.2): PORT 2 (S21) measures up to 1 GHz only.** Above that, use PORT 1 (SWR, Smith, R+jX); in NanoVNA-Saver S21 is reliable up to 1 GHz only.
 >
 > All of V0.2-DM5CQ-4, -5 and -7 checked on HW 2.2 by DM5CQ ("alle Tests GO").
-> Built with `-Os`, 160,804 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
+> Built with `-Os`, 160,932 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
 > bootloader takes (measured on HW 2.2). Settings and calibrations of earlier builds are kept.
 > The simulator runs clean for this board (`-DDT_F1 -DDT_FV2_USB`, see LIESMICH-DM5CQ.md) and for all others.
 > HW 2.3/3.x owners please report in [issue #52](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/52).

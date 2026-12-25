@@ -1,6 +1,6 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V1.0-DM5CQ-RC6`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V1.0-DM5CQ-RC7`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
@@ -165,6 +165,10 @@ Alles aus V0.2-DM5CQ-1 bis -11, dazu:
   und wie RF CHECK sie misst, mit Rohpegel (pp), und wie viele Punkte PORT 2 hörte, in welchem Bereich.
 - **Tipp aus den Tests:** Ein THRU-Kabel mit losem Innenleiter misst bei 1 MHz z. B. −56 dB statt −6 dB, bei
   1296 MHz aber normal. Vor dem Kalibrieren mit RF CHECK prüfen: alle sechs P2-Werte sollen etwa −4 bis −8 dB zeigen.
+
+**RC7:** Nach dem Einschalten war PORT 2 taub (Loss / Gain auf PMR446 „at least 60 dB“ mit THRU-Kabel), bis einmal
+im 2-m-Band gemessen wurde. Danach ging alles bis 900 MHz, bis zum Ausschalten (wiederholbar). Jetzt misst die Firmware
+vor der ersten PORT-2-Messung nach dem Einschalten selbst kurz fünf Punkte von 143 bis 147 MHz.
 
 Wenn die ganze Checkliste (DE/EN) auf HW 2.2 GO ist, wird dieser Stand als **V1.0-DM5CQ** veröffentlicht
 (nur die Versionsnummer ändert sich).
