@@ -62,7 +62,7 @@ static void dt_call_open(void);
 static void dt_rfc_run(void);
 static void dt_touch_repeat(int k);
 static char dt_call_buf[14];                       // the call sign being typed (or a name, DM5CQ-7)
-static int16_t dt_thru_chk_mhz, dt_thru_mid_db, dt_thru_chk_db; static uint16_t dt_thru_pp;   // DM5CQ RC3
+static int16_t dt_thru_chk_mhz, dt_thru_mid_db, dt_thru_chk_db; static uint16_t dt_thru_pp, dt_thru_good, dt_thru_n, dt_thru_good_lo, dt_thru_good_hi;   // DM5CQ RC3/RC4
 int dt_f1_thru_probe(freq_t f, int *pp);
 static int dt_thru_db = -199;                      // DM5CQ-9: the last THRU's level against the bridge, dB (median)
 static uint8_t dt_save_err;                        // DM5CQ-9: SAVE found no complete sweep: "NOT SAVED"
@@ -162,7 +162,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V1.0-DM5CQ-RC3"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
+#define DT_FV2_VERSION "V1.0-DM5CQ-RC4"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -1219,6 +1219,7 @@ static void dt_build_model(void) {
       M.thru_db = dt_thru_db;
       M.thru_chk_mhz = U.cal_warn ? dt_thru_chk_mhz : 0; M.thru_mid_db = dt_thru_mid_db;
       M.thru_chk_db = dt_thru_chk_db; M.thru_pp = dt_thru_pp;
+      M.thru_good = dt_thru_good; M.thru_n = dt_thru_n; M.thru_good_lo = dt_thru_good_lo; M.thru_good_hi = dt_thru_good_hi;
 #endif
       // After the three steps it can be skipped. Opened from a PORT 2 screen there is nothing to
       // skip: the way out is one step back, and says so
@@ -2685,6 +2686,16 @@ static void dt_thru_measure(void) {
   }
   { float av = n ? sum / n : -199.0f; dt_thru_db = (int)(av < 0 ? av - 0.5f : av + 0.5f); }
   dt_thru_chk_mhz = 0;
+  {                                                // RC4: which points PORT 2 heard (over -15 dB), and their span
+    int g = 0, lo = -1, hi = -1;
+    for (int i = 0; i < n; i++) {
+      const float *t = cal_data[CAL_THRU][i];
+      if (t[0] * t[0] + t[1] * t[1] >= 3.16e-2f) { g++; if (lo < 0) lo = i; hi = i; }
+    }
+    dt_thru_good = (uint16_t)g; dt_thru_n = (uint16_t)n;
+    dt_thru_good_lo = lo < 0 ? 0 : (uint16_t)(getFrequency(lo) / 1000000u);
+    dt_thru_good_hi = hi < 0 ? 0 : (uint16_t)((getFrequency(hi) + 999999u) / 1000000u);
+  }
   if (weak > n / 2 && n > 0) {                     // RC3: refused. The middle point again, as RF CHECK reads it
     int mid = n / 2, pp = 0;
     const float *t = cal_data[CAL_THRU][mid];

@@ -1145,6 +1145,16 @@ static int dt_sim_fv2(void) {
     attached = PART_NOTHING; keyl("MEASURE"); dt_build_model();
     expect("no cable on PORT 2: it says so and keeps the calibration as it was", U.view == V_CAL_STEP && U.cal_warn == 6 && !(slots[0]._cal_status & CALSTAT_ET));
     snap("fv2_thru_nothing");
+#ifdef DT_F1
+    {                                                     // RC4: the widest diagnostic lines still fit
+      int16_t a = dt_thru_chk_mhz, b = dt_thru_mid_db, c = dt_thru_chk_db; uint16_t d = dt_thru_pp, e = dt_thru_good, f = dt_thru_good_lo, g = dt_thru_good_hi;
+      dt_thru_chk_mhz = 1150; dt_thru_mid_db = -69; dt_thru_chk_db = -78; dt_thru_pp = 65535;
+      dt_thru_good = 200; dt_thru_good_lo = 1000; dt_thru_good_hi = 1300;
+      dt_build_model(); dt_render(); expect("RC4: the widest THRU diagnostic fits", !dt_gfx_overflow()); snap("f1_thru_diag_wide");
+      dt_thru_chk_mhz = a; dt_thru_mid_db = b; dt_thru_chk_db = c; dt_thru_pp = d; dt_thru_good = e; dt_thru_good_lo = f; dt_thru_good_hi = g;
+      dt_build_model();
+    }
+#endif
     attached = PART_THRU; keyl("MEASURE AGAIN"); loop_once(); dt_build_model();
     expect("with the cable: saved with the THRU step, and Loss / Gain is live", U.view == V_CHART && !U.s21_need && (slots[0]._cal_status & CALSTAT_ET));
     expect("the cable that was the THRU reads 0.0 dB", fabsf(M.loss_mk) < 0.05f && fabsf(M.loss_pk) < 0.05f);

@@ -1194,11 +1194,15 @@ static void build_cal_step(const dt_model_t *m) {
       if (m->thru_chk_mhz > 0) {                     // DM5CQ RC3: "1150 MHz: step -76, RF CHECK -5 dB, pp 15045"
         char d[56], *q = dt_fmt_uint(d, (uint32_t)m->thru_chk_mhz); q = cat(q, " MHz: step ");
         if (m->thru_mid_db < 0) q = cat(q, MINUS);
-        q = dt_fmt_uint(q, (uint32_t)(m->thru_mid_db < 0 ? -m->thru_mid_db : m->thru_mid_db)); q = cat(q, ", RF CHECK ");
+        q = dt_fmt_uint(q, (uint32_t)(m->thru_mid_db < 0 ? -m->thru_mid_db : m->thru_mid_db)); q = cat(q, ", CHECK ");
         if (m->thru_chk_db < 0) q = cat(q, MINUS);
-        q = dt_fmt_uint(q, (uint32_t)(m->thru_chk_db < 0 ? -m->thru_chk_db : m->thru_chk_db)); cat(q, " dB");
+        q = dt_fmt_uint(q, (uint32_t)(m->thru_chk_db < 0 ? -m->thru_chk_db : m->thru_chk_db)); q = cat(q, ", pp ");
+        dt_fmt_uint(q, m->thru_pp);
         dt_text(50, y + 36, &dt_font_small, T->muted, DT_LEFT, dt_strdup(d));
-        q = cat(d, "PORT 2 raw range (pp) "); dt_fmt_uint(q, m->thru_pp);
+        q = cat(d, "PORT 2 hears "); q = dt_fmt_uint(q, m->thru_good); q = cat(q, " of "); q = dt_fmt_uint(q, m->thru_n);   // RC4
+        if (m->thru_good) {
+          q = cat(q, ": "); q = dt_fmt_uint(q, m->thru_good_lo); q = cat(q, "-"); q = dt_fmt_uint(q, m->thru_good_hi); cat(q, " MHz");
+        }
         dt_text(50, y + 52, &dt_font_small, T->muted, DT_LEFT, dt_strdup(d));
       }
 #endif
