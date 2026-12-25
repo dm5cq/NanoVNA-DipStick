@@ -147,7 +147,8 @@ typedef struct {
   int16_t thru_mid_db;   //   what the step read there (dB), what RF CHECK's way reads there now (dB),
   int16_t thru_chk_db;   //   and PORT 2's raw sample range there (0: nothing shown)
   uint16_t thru_pp;
-  uint16_t thru_good, thru_n, thru_good_lo, thru_good_hi;   // RC4: PORT 2 heard these points, MHz span
+  uint16_t thru_good, thru_n, thru_good_lo, thru_good_hi;
+  uint16_t thru_p1, thru_p2; uint8_t thru_pass2;   // RC5: heard in the first pass, and with the Si5351 reset   // RC4: PORT 2 heard these points, MHz span
   const char *trim1;     // DM5CQ-9: "~4.2 cm each end" for the antenna type in Settings, or NULL
   // keys along the bottom (up to 5, last one is the main action); NULL = unused.
   // DT_KEY_DOWN / DT_KEY_UP draw as a triangle instead of text.

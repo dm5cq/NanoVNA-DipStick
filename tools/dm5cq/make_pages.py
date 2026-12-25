@@ -482,7 +482,7 @@ window.dm5cq = { parseDump, draw, drawCompare, records: () => records };
 </html>
 '''
 
-PAGE = PAGE.replace("PAGE_VERSION", "V1.0-DM5CQ-RC4")   # shown in the header: which page is open
+PAGE = PAGE.replace("PAGE_VERSION", "V1.0-DM5CQ-RC5")   # shown in the header: which page is open
 for lang, fn in (("de", "messungen.html"), ("en", "measurements.html")):
     L = dict(T[lang])
     out = PAGE

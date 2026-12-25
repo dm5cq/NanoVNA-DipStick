@@ -704,6 +704,9 @@ static bool cal_collect(int type) {
   return true;
 }
 #else
+#ifdef DT_F1
+static uint16_t dt_thru_pass1_good, dt_thru_pass2_good; static uint8_t dt_thru_pass2;   // DM5CQ RC5
+#endif
 static void cal_collect(int type) {
   static const struct { uint16_t set, clr; } how[] = {
     [CAL_LOAD]  = {CALSTAT_LOAD,  (uint16_t)~(CALSTAT_APPLY)},
@@ -729,14 +732,24 @@ static void cal_collect(int type) {
     // DM5CQ RC2: PORT 2 point by point exactly as RF CHECK reads it (input 1 held, 10 ms a point). On HW 2.2
     // RF CHECK read the THRU cable at -5 to -8 dB up to 1296 MHz, while the S11 + S21 sweep gave "-74 dB"
     // above 800 MHz (fine up to 475 MHz).
-    for (int i = 0; i < sweep_points; i++) {
-      cf_t t;
-      rf_set_freq(getFrequency(i));
-      (void)rf_p2_pp();                     // RC3: RF CHECK's order exactly (input 1, back to 3, then S21)
-      if (!rf_measure_s21(&t, 480, 0) || !isfinite(t.re) || !isfinite(t.im)) t.re = t.im = 0;
-      cal_data[CAL_THRU][i][0] = t.re; cal_data[CAL_THRU][i][1] = t.im;
-      if ((i & 15) == 0) (void)now_ms();
-      console_poll();
+    // RC5: a second pass, only if PORT 2 heard under half the points, with the Si5351 set up from scratch at
+    // every point (about 45 ms each)
+    dt_thru_pass2 = 0;
+    for (int pass = 0; pass < 2; pass++) {
+      int good = 0;
+      for (int i = 0; i < sweep_points; i++) {
+        cf_t t;
+        if (pass) rf_set_freq_reset(getFrequency(i)); else rf_set_freq(getFrequency(i));
+        (void)rf_p2_pp();                   // RC3: RF CHECK's order exactly (input 1, back to 3, then S21)
+        if (!rf_measure_s21(&t, 480, 0) || !isfinite(t.re) || !isfinite(t.im)) t.re = t.im = 0;
+        cal_data[CAL_THRU][i][0] = t.re; cal_data[CAL_THRU][i][1] = t.im;
+        if (t.re * t.re + t.im * t.im >= 3.16e-2f) good++;
+        if ((i & 15) == 0) (void)now_ms();
+        console_poll();
+      }
+      if (pass == 0) dt_thru_pass1_good = (uint16_t)good;
+      else { dt_thru_pass2 = 1; dt_thru_pass2_good = (uint16_t)good; }
+      if (good * 2 >= sweep_points) break;
     }
     return;
 #endif

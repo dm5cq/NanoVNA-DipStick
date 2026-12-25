@@ -162,7 +162,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V1.0-DM5CQ-RC4"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
+#define DT_FV2_VERSION "V1.0-DM5CQ-RC5"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -1219,6 +1219,7 @@ static void dt_build_model(void) {
       M.thru_db = dt_thru_db;
       M.thru_chk_mhz = U.cal_warn ? dt_thru_chk_mhz : 0; M.thru_mid_db = dt_thru_mid_db;
       M.thru_chk_db = dt_thru_chk_db; M.thru_pp = dt_thru_pp;
+      M.thru_p1 = dt_thru_pass1_good; M.thru_p2 = dt_thru_pass2_good; M.thru_pass2 = dt_thru_pass2;
       M.thru_good = dt_thru_good; M.thru_n = dt_thru_n; M.thru_good_lo = dt_thru_good_lo; M.thru_good_hi = dt_thru_good_hi;
 #endif
       // After the three steps it can be skipped. Opened from a PORT 2 screen there is nothing to

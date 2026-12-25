@@ -251,6 +251,15 @@ void rf_set_freq(uint32_t f) {
   i2s_skip(SETTLE);
 }
 
+/* DM5CQ RC5: the same, but the Si5351 is set up from scratch (outputs off, PLLs set, PLL reset, 40 ms), as on a
+   band change. RF CHECK reached 1296 MHz that way and PORT 2 heard it; small steps within 1-1.3 GHz did not. */
+void rf_set_freq_reset(uint32_t f) {
+  extern int current_band_c0;
+  current_band_c0 = -1;
+  cur_freq = 0;
+  rf_set_freq(f);
+}
+
 /* Both channels are sampled together, so one pass gives the reference and the test port. */
 void rf_measure(rf_meas_t *m, uint32_t n) {
   select_input(3, 0);

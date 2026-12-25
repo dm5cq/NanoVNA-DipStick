@@ -1191,13 +1191,9 @@ static void build_cal_step(const dt_model_t *m) {
       p = cat(b, "Put the cable on both ports, or "); p = cat(p, m->keys[0] ? m->keys[0] : "SKIP"); cat(p, ".");   // SKIP, or BACK to a PORT 2 screen
       dt_text(50, y + 16, &dt_font_body, T->para, DT_LEFT, dt_strdup(b));
 #ifdef DT_F1
-      if (m->thru_chk_mhz > 0) {                     // DM5CQ RC3: "1150 MHz: step -76, RF CHECK -5 dB, pp 15045"
-        char d[56], *q = dt_fmt_uint(d, (uint32_t)m->thru_chk_mhz); q = cat(q, " MHz: step ");
-        if (m->thru_mid_db < 0) q = cat(q, MINUS);
-        q = dt_fmt_uint(q, (uint32_t)(m->thru_mid_db < 0 ? -m->thru_mid_db : m->thru_mid_db)); q = cat(q, ", CHECK ");
-        if (m->thru_chk_db < 0) q = cat(q, MINUS);
-        q = dt_fmt_uint(q, (uint32_t)(m->thru_chk_db < 0 ? -m->thru_chk_db : m->thru_chk_db)); q = cat(q, ", pp ");
-        dt_fmt_uint(q, m->thru_pp);
+      if (m->thru_chk_mhz > 0) {                     // DM5CQ RC5: "1st pass 0 of 201, with reset 180"
+        char d[56], *q = cat(d, "1st pass "); q = dt_fmt_uint(q, m->thru_p1); q = cat(q, " of "); q = dt_fmt_uint(q, m->thru_n);
+        if (m->thru_pass2) { q = cat(q, ", Si5351 reset "); dt_fmt_uint(q, m->thru_p2); }
         dt_text(50, y + 36, &dt_font_small, T->muted, DT_LEFT, dt_strdup(d));
         q = cat(d, "PORT 2 hears "); q = dt_fmt_uint(q, m->thru_good); q = cat(q, " of "); q = dt_fmt_uint(q, m->thru_n);   // RC4
         if (m->thru_good) {
