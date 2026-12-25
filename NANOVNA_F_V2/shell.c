@@ -141,6 +141,7 @@ static void sh_cmd_scan(const char *a) {
   int keep = n <= SH_KEEP;
   sh_kept_n = 0;                                       /* nothing half-done is left for data */
 #ifdef DT_F1
+  rf_fresh();                                          /* DM5CQ RC9: a clean start */
   if (mask & 4 || keep) rf_p2_wake();                  /* DM5CQ RC8: PORT 2 goes deaf otherwise (rf_f1.c) */
 #endif
   for (unsigned i = 0; i < n; i++) {

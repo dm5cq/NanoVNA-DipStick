@@ -199,6 +199,7 @@ static char f1_rfc_txt[16][24];
    refused THRU step, to tell a firmware difference from a cable. Returns dB (-99: nothing). */
 int dt_f1_thru_probe(freq_t f, int *pp) {
   cf_t t;
+  rf_fresh();
   rf_p2_wake();
   rf_set_freq(f);
   *pp = rf_p2_pp();
@@ -212,6 +213,7 @@ int dt_f1_rfcheck(const char *rows[][2]) {
   int n = 0;
   rf_diag_t d;
   float if_hz = 0;
+  rf_fresh();                                       /* DM5CQ RC9: a clean start */
   for (int i = 0; i < 6; i++) {
     rf_set_freq(f1_rfc_hz[i]);
     int ok = rf_diag(480, &d);

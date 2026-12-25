@@ -291,6 +291,19 @@ float rf_level_db(const cf_t *z, uint32_t n) {
    201", RF CHECK's way too, pp 15). Reading PORT 2 in the 2 m band brings it back (DM5CQ, repeatable). So PORT 2
    is read at five points from 143 to 147 MHz before every run of PORT 2 readings (a sweep with S21, the THRU
    step, a PC scan), and the source goes back to where it was. About 0.2 s. */
+/* DM5CQ RC9: a clean start for every run of readings (DM5CQ's wish, after PORT 2 depended on what was read
+   before). The Si5351 is set up from scratch at the next frequency (outputs off, PLLs, PLL reset, 40 ms), the
+   codec's gains are written again (40 ms) and its right channel goes back to the bridge (IN3). */
+void rf_fresh(void) {
+  extern int current_band_c0, current_band_c1, g_lgainOld, g_rgainOld;
+  current_band_c0 = current_band_c1 = -1;
+  g_lgainOld = g_rgainOld = -1;
+  cur_freq = 0; gain_band = -1; cur_extra = -1;
+  tlv320aic3204_select_in3();
+  cur_in = 3;
+  dead = 0;
+  rd = i2s_wr();
+}
 void rf_p2_wake(void) {
   static const uint32_t f[5] = {143000000u, 144000000u, 145000000u, 146000000u, 147000000u};
   cf_t r, t;
