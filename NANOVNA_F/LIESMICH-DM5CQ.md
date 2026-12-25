@@ -1,6 +1,6 @@
 # DipStick für den originalen NanoVNA-F – Fork von DM5CQ
 
-Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V1.0-DM5CQ-RC9`
+Stefan J. Kaiser DM5CQ / OE8KKS · Branch `nanovna-f-dm5cq` · Build `V1.0-DM5CQ-RC10`
 
 Das ist DipStick von HamRadioDude (Ordner `NANOVNA_F`) mit den Funktionen, die wir für
 EasyVNA-TNG-F auf einem NanoVNA-F **HW 2.2** (Deepelec) entwickelt und am Gerät geprüft haben.
@@ -177,6 +177,10 @@ Deshalb kommt der kurze Weckruf bei 143–147 MHz jetzt vor **jeder** Messreihe 
 **RC9:** Jede Messreihe beginnt sauber, egal was vorher gemessen wurde: Vor jedem Sweep, dem THRU-Schritt, RF CHECK
 und jedem PC-Scan werden Frequenz-Chip (Si5351) und Codec komplett neu eingestellt, wie nach dem Einschalten
 (zusammen etwa 0,1 s).
+
+**RC10:** Der LOAD-Schritt meldete ab und zu „kein LOAD“, obwohl die Last steckte. Jetzt wird ein Kalibrier-Schritt
+(OPEN, SHORT, LOAD), der falsch aussieht, automatisch **ein zweites Mal gemessen**. Erst wenn auch die zweite Messung
+falsch aussieht, kommt die Warnung. Ein wirklich falsches Teil wird so weiter erkannt, nur etwa 3 s später.
 
 Wenn die ganze Checkliste (DE/EN) auf HW 2.2 GO ist, wird dieser Stand als **V1.0-DM5CQ** veröffentlicht
 (nur die Versionsnummer ändert sich).

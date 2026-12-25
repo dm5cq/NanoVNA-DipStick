@@ -1,6 +1,6 @@
 # DipStick for the original NanoVNA-F (experimental)
 
-> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V1.0-DM5CQ-RC9`).** DipStick's screens, plus the parts
+> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V1.0-DM5CQ-RC10`).** DipStick's screens, plus the parts
 > that were worked out and checked on a NanoVNA-F **HW 2.2** (Deepelec) for
 > [EasyVNA-TNG-F](https://github.com/dm5cq/NanoVNA-N_2_EaesyVVA-TNG):
 >
@@ -27,12 +27,13 @@
 > | V1.0-DM5CQ-RC7: after switching on, PORT 2 stayed deaf (Loss / Gain on PMR446 "at least 60 dB" with the THRU cable on) until it had once been read in the 2 m band; then it heard up to 900 MHz until switched off (repeatable on HW 2.2). Before the first PORT 2 reading after start-up the firmware now reads PORT 2 at five points from 143 to 147 MHz itself | from HW 2.2 readings; to be checked on the unit |
 > | V1.0-DM5CQ-RC8: PORT 2 also went deaf after a calibration's OPEN / SHORT / LOAD (THRU on LoRa/33cm: "PORT 2 hears 0 of 201"). The wake-up read at 143-147 MHz now comes before every run of PORT 2 readings: each sweep with S21, the THRU step, a PC scan with S21 (about 0.2 s each) | from HW 2.2 readings; to be checked on the unit |
 > | V1.0-DM5CQ-RC9: every run of readings starts clean, whatever was read before: before each sweep, the THRU step, RF CHECK and each PC scan the Si5351 and the codec are set up from scratch, as after switching on (about 0.1 s) | DM5CQ's wish; to be checked on the unit |
+> | V1.0-DM5CQ-RC10: a calibration step (OPEN, SHORT, LOAD) that reads wrong is read once more before the warning; the LOAD step now and then said "not a LOAD" with the LOAD on (HW 2.2). A wrong part still warns, about 3 s later | from HW 2.2 readings; simulator tests |
 > | `info` answers `Board: NanoVNA-F` (NanoVNA-Saver's 1.5 GHz class, not F_V2), scan with mask 4 measures S21 | new; shell test |
 >
 > **Known limit (HW 2.2): PORT 2 (S21) measures up to 1 GHz only.** Above that, use PORT 1 (SWR, Smith, R+jX); in NanoVNA-Saver S21 is reliable up to 1 GHz only.
 >
 > All of V0.2-DM5CQ-4, -5 and -7 checked on HW 2.2 by DM5CQ ("alle Tests GO").
-> Built with `-Os`, 161,116 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
+> Built with `-Os`, 161,136 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
 > bootloader takes (measured on HW 2.2). Settings and calibrations of earlier builds are kept.
 > The simulator runs clean for this board (`-DDT_F1 -DDT_FV2_USB`, see LIESMICH-DM5CQ.md) and for all others.
 > HW 2.3/3.x owners please report in [issue #52](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/52).

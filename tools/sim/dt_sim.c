@@ -455,6 +455,7 @@ static void sim_sweep(void) {
     measured[1][i][0] = creal(t); measured[1][i][1] = cimag(t);
   }
 }
+static int sim_cal_glitch;                       // RC10: the next N calibration readings read as an OPEN
 static void cal_collect(int type) {
   if (cal_frequency0 != frequency0 || cal_frequency1 != frequency1 || cal_sweep_points != sweep_points) {
     cal_status = 0; cal_frequency0 = frequency0; cal_frequency1 = frequency1; cal_sweep_points = sweep_points;
@@ -463,8 +464,10 @@ static void cal_collect(int type) {
   static const uint16_t set[5] = {CALSTAT_LOAD, CALSTAT_OPEN, CALSTAT_SHORT, CALSTAT_THRU, CALSTAT_ISOLN};
   static const uint16_t clr[5] = {0, CALSTAT_ES | CALSTAT_ER, CALSTAT_ES | CALSTAT_ER, CALSTAT_ET, 0};
   cal_status &= (uint16_t)~(clr[type] | CALSTAT_APPLY); cal_status |= set[type];
+  int part = attached;
+  if (sim_cal_glitch > 0) { sim_cal_glitch--; part = PART_OPEN; }   // RC10: one reading as if nothing were on
   for (int i = 0; i < sweep_points; i++) {
-    double complex g = type == CAL_THRU ? raw_s21(attached, getFrequency(i)) : raw_reading(attached, getFrequency(i));
+    double complex g = type == CAL_THRU ? raw_s21(part, getFrequency(i)) : raw_reading(part, getFrequency(i));
     cal_data[type][i][0] = creal(g); cal_data[type][i][1] = cimag(g);
   }
   sim_now += 800;
@@ -1163,6 +1166,20 @@ static int dt_sim_fv2(void) {
       for (int i = 0; i < DT_BAND_COUNT; i++) if (!strcmp(dt_bands[i].name, "23cm")) b23 = i;
       expect("RC6: 23cm is a band", b23 >= 0);
       int ob = dt_band;
+#ifdef DT_F1
+      dt_go(V_CAL_SETUP, 1); dt_select();                 // RC10: one bad LOAD reading is read again, no warning
+      attached = PART_OPEN; push(); attached = PART_SHORT; push();
+      attached = PART_LOAD; sim_cal_glitch = 1; push(); dt_build_model();
+      expect("RC10: a LOAD that reads wrong once is read again and taken", !U.cal_warn && dt_cal_retried && U.cal_step == 3);
+      if (U.view == V_CAL_STEP && U.cal_step == 3) { keyl("SKIP"); loop_once(); }
+      dt_go(V_CAL_SETUP, 1); dt_select();
+      attached = PART_OPEN; push(); attached = PART_SHORT; push();
+      attached = PART_LOAD; sim_cal_glitch = 2; push(); dt_build_model();
+      expect("RC10: a LOAD that reads wrong twice still warns", U.cal_warn && dt_cal_retried && U.cal_step == 2);
+      sim_cal_glitch = 0; push(); dt_build_model();
+      expect("RC10: and MEASURE AGAIN with the LOAD on goes on", !U.cal_warn);
+      if (U.view == V_CAL_STEP && U.cal_step == 3) { keyl("SKIP"); loop_once(); }
+#endif
       fv2_cal(3); dt_build_model();
       expect("RC6: calibrating 1-1.3 GHz ends after LOAD, with no THRU step", U.view == V_CAL_DONE && slot_used[3] && !(slots[3]._cal_status & CALSTAT_ET) && !M.cal_thru);
       dt_select_band(b23); dt_band = b23; dt_s21_open(V_CHART); dt_build_model();

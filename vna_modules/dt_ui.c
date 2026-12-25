@@ -165,7 +165,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V1.0-DM5CQ-RC9"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
+#define DT_FV2_VERSION "V1.0-DM5CQ-RC10"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -2023,6 +2023,9 @@ static void dt_cal_begin(uint8_t range) {
 // a weak 2.8" H near 1 GHz read a correct pair as high as 0.58 (issue #72, measured on Lite, same
 // rule), while another unit reads a LOAD at the OPEN step as low as 0.59. The LOAD step settles it:
 // a LOAD that reads the same as the OPEN step did means one of the two was the wrong part.
+#ifdef DT_F1
+static uint8_t dt_cal_retried;                    // DM5CQ RC10: the step was read twice
+#endif
 static uint8_t dt_cal_check(uint8_t step) {
   int n = sweep_points, votes_load = 0, votes_open = 0, votes_short = 0, votes_open_load = 0, judged = 0, es_bad = 0;
   if (step == 0) return 0;
@@ -2312,6 +2315,13 @@ static void dt_cal_measure(void) {
   if (!ok) { U.cal_warn = 6; U.dirty = true; return; }
 #else
   cal_collect(dt_cal_type[U.cal_step]);
+#ifdef DT_F1
+  // DM5CQ RC10: a part that reads wrong once is read once more before the warning. On HW 2.2 the LOAD step
+  // now and then said the part was not a LOAD with the LOAD on (DM5CQ); a second reading tells a passing
+  // glitch from a wrong part. A wrong part still warns, about 3 s later.
+  if (dt_cal_check(U.cal_step)) { dt_cal_retried = 1; cal_collect(dt_cal_type[U.cal_step]); }
+  else dt_cal_retried = 0;
+#endif
   U.cal_busy = 0;
 #endif
   U.cal_warn = dt_cal_check(U.cal_step);
