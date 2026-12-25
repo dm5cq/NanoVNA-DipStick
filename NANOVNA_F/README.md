@@ -1,6 +1,6 @@
 # DipStick for the original NanoVNA-F (experimental)
 
-> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V1.0-DM5CQ-RC12`).** DipStick's screens, plus the parts
+> **DM5CQ fork (branch `nanovna-f-dm5cq`, build `V1.0-DM5CQ-RC13`).** DipStick's screens, plus the parts
 > that were worked out and checked on a NanoVNA-F **HW 2.2** (Deepelec) for
 > [EasyVNA-TNG-F](https://github.com/dm5cq/NanoVNA-N_2_EaesyVVA-TNG):
 >
@@ -30,12 +30,13 @@
 > | V1.0-DM5CQ-RC10: a calibration step (OPEN, SHORT, LOAD) that reads wrong is read once more before the warning; the LOAD step now and then said "not a LOAD" with the LOAD on (HW 2.2). A wrong part still warns, about 3 s later | from HW 2.2 readings; simulator tests |
 > | V1.0-DM5CQ-RC11: a reading without codec samples was stored as 0; one such point in a calibration gave an open PORT 1 "Z -30 - j12 ohm" and a false dip on 70 cm. Now a reading without samples is taken again (up to three times, PORT 1 and PORT 2), and a calibration reads every point twice, with a third reading deciding when the two differ by more than 3 %. Recalibrate after updating | from HW 2.2 readings; host test of the selection |
 > | V1.0-DM5CQ-RC12: RC9's full reset of the Si5351 and the codec before every sweep is taken out again: with it PORT 1 went wrong on HW 2.2 (fresh calibration, 50 ohm load: SWR 2.32 at 21.6 ohm on 10 m, 1.00 to 1.05 changing elsewhere; up to RC8 the same load read 1.00 at 50.0 ohm on every band). The PORT 2 wake-up (RC8), the second reading of a step that looks wrong (RC10) and the retried readings with twice-read calibration points (RC11) stay. Recalibrate after updating | from HW 2.2 readings; to be checked on the unit |
+> | V1.0-DM5CQ-RC13: the narrowest calibration wins, so an older This band only (10 m, 12 m) kept being used after a fresh HF ALL: a 50 ohm load read 33 ohm (SWR 1.51) on 12 m and 21.6 ohm on 10 m, 1.00 elsewhere. On the F (no DT_CAL_MANAGE) a whole range now clears the calibrations made here inside it; ones brought in from the stock firmware stay | from HW 2.2 readings; simulator test |
 > | `info` answers `Board: NanoVNA-F` (NanoVNA-Saver's 1.5 GHz class, not F_V2), scan with mask 4 measures S21 | new; shell test |
 >
 > **Known limit (HW 2.2): PORT 2 (S21) measures up to 1 GHz only.** Above that, use PORT 1 (SWR, Smith, R+jX); in NanoVNA-Saver S21 is reliable up to 1 GHz only.
 >
 > All of V0.2-DM5CQ-4, -5 and -7 checked on HW 2.2 by DM5CQ ("alle Tests GO").
-> Built with `-Os`, 161,812 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
+> Built with `-Os`, 161,924 bytes; the Makefile stops any file over 163,840 bytes, the most the stock
 > bootloader takes (measured on HW 2.2). Settings and calibrations of earlier builds are kept.
 > The simulator runs clean for this board (`-DDT_F1 -DDT_FV2_USB`, see LIESMICH-DM5CQ.md) and for all others.
 > HW 2.3/3.x owners please report in [issue #52](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/52).

@@ -165,7 +165,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V1.0-DM5CQ-RC12"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
+#define DT_FV2_VERSION "V1.0-DM5CQ-RC13"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -2025,6 +2025,7 @@ static void dt_cal_begin(uint8_t range) {
 // a LOAD that reads the same as the OPEN step did means one of the two was the wrong part.
 #ifdef DT_F1
 static uint8_t dt_cal_retried;                    // DM5CQ RC10: the step was read twice
+static uint8_t dt_f1_cleared;                     // DM5CQ RC13: band calibrations a whole range cleared
 #endif
 static uint8_t dt_cal_check(uint8_t step) {
   int n = sweep_points, votes_load = 0, votes_open = 0, votes_short = 0, votes_open_load = 0, judged = 0, es_bad = 0;
@@ -2147,6 +2148,21 @@ static void dt_cal_advance(void) {
   for (int id = 0; id < SAVEAREA_MAX && !U.cal_save_bad; id++)
     if (id != slot && (U.cal_inner >> id & 1)) caldata_clear(id);
   U.cal_inner = 0;
+#endif
+#if defined(DT_F1) && !defined(DT_CAL_MANAGE)
+  // DM5CQ RC13: the narrowest calibration wins, so an older This band only inside a range kept being used after
+  // the whole range was calibrated again: on HW 2.2 a 50 ohm load read 33 ohm (SWR 1.51) on 12 m and 21.6 ohm on
+  // 10 m right after a fresh HF ALL, with 1.00 on the other bands. A whole range now clears the calibrations made
+  // here inside it (as DT_CAL_MANAGE does on the F V2, without asking first). One brought in is left alone.
+  if (!U.cal_save_bad && U.cal_range < DT_CAL_PRESETS) {
+    freq_t lo = dt_cal_ranges[U.cal_range].lo, hi = dt_cal_ranges[U.cal_range].hi;
+    for (int id = 0; id < SAVEAREA_MAX; id++) {
+      if (id == slot) continue;
+      const properties_t *p = get_properties(id);
+      if (p && (p->_cal_status & CALSTAT_APPLY) && !p->_reserved && p->_cal_frequency0 >= lo && p->_cal_frequency1 <= hi &&
+          (p->_cal_frequency0 != lo || p->_cal_frequency1 != hi)) { caldata_clear(id); dt_f1_cleared++; }
+    }
+  }
 #endif
 #ifdef DT_F1
   if (!U.cal_save_bad) { dt_f1_cal_done(slot); dt_loaded_slot = (int8_t)slot; }   // DM5CQ-12: its temperature, kept in flash

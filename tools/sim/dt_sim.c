@@ -1180,6 +1180,17 @@ static int dt_sim_fv2(void) {
       expect("RC10: and MEASURE AGAIN with the LOAD on goes on", !U.cal_warn);
       if (U.view == V_CAL_STEP && U.cal_step == 3) { keyl("SKIP"); loop_once(); }
 #endif
+      {                                                   // RC13: a whole range clears a This band only inside it
+        int b12 = -1;
+        for (int i = 0; i < DT_BAND_COUNT; i++) if (!strcmp(dt_bands[i].name, "12m")) b12 = i;
+        bool u4 = slot_used[4]; properties_t s4 = slots[4];
+        slots[4] = slots[0]; slots[4]._reserved = 0; slots[4]._cal_status |= CALSTAT_APPLY;
+        slots[4]._cal_frequency0 = dt_band_lo(b12); slots[4]._cal_frequency1 = dt_band_hi(b12); slot_used[4] = true;
+        dt_f1_cleared = 0;
+        fv2_cal(0); if (U.view == V_CAL_STEP && U.cal_step == 3) { attached = PART_THRU; keyl("MEASURE"); loop_once(); }
+        expect("RC13: HF ALL again clears an older 12m This band only", b12 >= 0 && !slot_used[4] && dt_f1_cleared == 1);
+        slots[4] = s4; slot_used[4] = u4;
+      }
       fv2_cal(3); dt_build_model();
       expect("RC6: calibrating 1-1.3 GHz ends after LOAD, with no THRU step", U.view == V_CAL_DONE && slot_used[3] && !(slots[3]._cal_status & CALSTAT_ET) && !M.cal_thru);
       dt_select_band(b23); dt_band = b23; dt_s21_open(V_CHART); dt_build_model();
