@@ -286,11 +286,12 @@ float rf_level_db(const cf_t *z, uint32_t n) {
 
 /* Transmission, port 1 -> port 2: the right channel listens to IN1 (the maker's S21 path), the left
    channel is still the reference, so both come from the same frames. */
-/* DM5CQ RC7: on HW 2.2 PORT 2 stays deaf after switching on (Loss / Gain on PMR446: "at least 60 dB" with the THRU
-   cable on) until PORT 2 has once been read in the 2 m band; after that it hears up to 900 MHz until switched off
-   (DM5CQ, repeatable). So before the first PORT 2 reading after start-up, PORT 2 is read at five points from 143
-   to 147 MHz, and the source goes back to where it was. */
-static void p2_wake(void) {
+/* DM5CQ RC7/RC8: on HW 2.2 PORT 2 goes deaf (Loss / Gain on PMR446: "at least 60 dB" with the THRU cable on)
+   after switching on, and again after a calibration's OPEN / SHORT / LOAD (THRU on LoRa/33cm: "PORT 2 hears 0 of
+   201", RF CHECK's way too, pp 15). Reading PORT 2 in the 2 m band brings it back (DM5CQ, repeatable). So PORT 2
+   is read at five points from 143 to 147 MHz before every run of PORT 2 readings (a sweep with S21, the THRU
+   step, a PC scan), and the source goes back to where it was. About 0.2 s. */
+void rf_p2_wake(void) {
   static const uint32_t f[5] = {143000000u, 144000000u, 145000000u, 146000000u, 147000000u};
   cf_t r, t;
   uint32_t back = cur_freq;
@@ -306,7 +307,7 @@ static void p2_wake(void) {
 int rf_measure_s21_raw(cf_t *ref, cf_t *p2, uint32_t n, int gain) {
   if (gain < 0) gain = 0;
   if (gain > 3) gain = 3;
-  if (!p2_woken) p2_wake();
+  if (!p2_woken) rf_p2_wake();
   select_input(1, 6 * gain);
   dead = 0;
   i2s_acc(n, ref, p2, 0, 0);

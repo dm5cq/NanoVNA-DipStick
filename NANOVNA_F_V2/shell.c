@@ -140,6 +140,9 @@ static void sh_cmd_scan(const char *a) {
   if (!sh_range_ok(f0, f1, n) || mask > 7) { sh_puts("range: 50000 to 3000000000 Hz, 2 to 1024 points, mask 0 to 7\r\n"); return; }
   int keep = n <= SH_KEEP;
   sh_kept_n = 0;                                       /* nothing half-done is left for data */
+#ifdef DT_F1
+  if (mask & 4 || keep) rf_p2_wake();                  /* DM5CQ RC8: PORT 2 goes deaf otherwise (rf_f1.c) */
+#endif
   for (unsigned i = 0; i < n; i++) {
     uint32_t f = sh_point(f0, f1, n, i);
     float s11[2] = {0, 0}, s21[2] = {0, 0};

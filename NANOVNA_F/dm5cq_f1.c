@@ -199,6 +199,7 @@ static char f1_rfc_txt[16][24];
    refused THRU step, to tell a firmware difference from a cable. Returns dB (-99: nothing). */
 int dt_f1_thru_probe(freq_t f, int *pp) {
   cf_t t;
+  rf_p2_wake();
   rf_set_freq(f);
   *pp = rf_p2_pp();
   if (!rf_measure_s21(&t, 480, 0)) return -99;

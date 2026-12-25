@@ -54,6 +54,8 @@ static int dt_f1_logo_check(void) { logo_checked++; return logo_mem[0] == 'L'; }
 static int dt_f1_logo_clear(void) { memset(logo_mem, 0xFF, 2048); return 1; }
 static void sh_out(const char *s, unsigned n);
 static void dt_f1_capture(void (*out)(const char *, unsigned)) { out("capture 2 1\r\n001F01\r\nend\r\n", 26); }
+static int sim_wakes;
+void rf_p2_wake(void) { sim_wakes++; }   /* DM5CQ RC8 */
 #endif
 #include "../../NANOVNA_F_V2/shell.c"
 
@@ -110,6 +112,7 @@ int main(void) {
          "scan 1000000000 2000000000 3 7\r\n1000000000 1.000000000 -0.500000000 0.000100000 1.000000000\r\n1500000000 1.500000000 -0.500000000 0.000100000 1.500000000\r\n"
          "2000000000 2.000000000 -0.500000000 0.000100000 2.000000000\r\nch> ") && measured == 3);
   expect("a binary mask as NanoVNA-Saver sends it (0b110): S11 and S21 only", strstr(run("scan 1000000000 2000000000 2 0b110\r"), "\r\n1.000000000 -0.500000000 0.000100000 1.000000000\r\n2.000000000 "));
+  expect("RC8: a scan with S21 wakes PORT 2 first, once a scan", sim_wakes == 2);
   expect("mask 1: frequencies only", !strcmp(run("scan 50000 150000 3 1\r"), "scan 50000 150000 3 1\r\n50000\r\n100000\r\n150000\r\nch> "));
   expect("no mask: nothing printed, the scan is kept", !strcmp(run("scan 1000000000 2000000000 3\r"), "scan 1000000000 2000000000 3\r\nch> "));
   expect("frequencies are now that scan's", !strcmp(run("frequencies\r"), "frequencies\r\n1000000000\r\n1500000000\r\n2000000000\r\nch> "));

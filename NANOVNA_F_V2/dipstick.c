@@ -585,6 +585,9 @@ static bool sweep(bool break_on_operation) {
 #ifdef DT_S21
   bool s21 = sweep_s21_raw || sweep_wants_s21();
   bool et = apply && (cal_status & CALSTAT_ET) && !sweep_s21_raw;
+#ifdef DT_F1
+  if (s21) rf_p2_wake();                   // DM5CQ RC8: PORT 2 goes deaf otherwise (see rf_f1.c)
+#endif
 #endif
   for (int i = 0; i < n; i++) {
     freq_t f = getFrequency(i);
@@ -730,6 +733,7 @@ static void cal_collect(int type) {
     // RF CHECK read the THRU cable at -5 to -8 dB up to 1296 MHz, while the S11 + S21 sweep gave "-74 dB"
     // above 800 MHz (fine up to 475 MHz).
     // RC6: from 1 GHz up there is no THRU step at all (PORT 2 heard nothing there, see dt_s21_need)
+    rf_p2_wake();                           // RC8: after OPEN / SHORT / LOAD PORT 2 is deaf until woken
     for (int i = 0; i < sweep_points; i++) {
       cf_t t;
       rf_set_freq(getFrequency(i));
