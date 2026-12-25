@@ -195,6 +195,17 @@ static void dt_f1_tick(void) {
    temperature, the battery and the USB link. Rows are "label|value" for the list screen. */
 static const uint32_t f1_rfc_hz[6] = {1000000u, 10000000u, 145000000u, 435000000u, 900000000u, 1296000000u};
 static char f1_rfc_txt[16][24];
+/* DM5CQ RC3: one PORT 2 reading at f exactly as RF CHECK takes it (raw range first, then S21 over 10 ms). For a
+   refused THRU step, to tell a firmware difference from a cable. Returns dB (-99: nothing). */
+int dt_f1_thru_probe(freq_t f, int *pp) {
+  cf_t t;
+  rf_set_freq(f);
+  *pp = rf_p2_pp();
+  if (!rf_measure_s21(&t, 480, 0)) return -99;
+  float m = t.re * t.re + t.im * t.im;
+  float db = m > 1e-10f ? 10.0f * log10f(m) : -99.0f;
+  return (int)(db < 0 ? db - 0.5f : db + 0.5f);
+}
 int dt_f1_rfcheck(const char *rows[][2]) {
   static const char *const lab[6] = {"1 MHz", "10 MHz", "145 MHz", "435 MHz", "900 MHz", "1296 MHz"};
   int n = 0;

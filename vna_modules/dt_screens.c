@@ -1190,6 +1190,18 @@ static void build_cal_step(const dt_model_t *m) {
       dt_text(50, y - 2, &dt_font_bodyb, T->warn, DT_LEFT, "PORT 2 HEARS NOTHING");
       p = cat(b, "Put the cable on both ports, or "); p = cat(p, m->keys[0] ? m->keys[0] : "SKIP"); cat(p, ".");   // SKIP, or BACK to a PORT 2 screen
       dt_text(50, y + 16, &dt_font_body, T->para, DT_LEFT, dt_strdup(b));
+#ifdef DT_F1
+      if (m->thru_chk_mhz > 0) {                     // DM5CQ RC3: "1150 MHz: step -76, RF CHECK -5 dB, pp 15045"
+        char d[56], *q = dt_fmt_uint(d, (uint32_t)m->thru_chk_mhz); q = cat(q, " MHz: step ");
+        if (m->thru_mid_db < 0) q = cat(q, MINUS);
+        q = dt_fmt_uint(q, (uint32_t)(m->thru_mid_db < 0 ? -m->thru_mid_db : m->thru_mid_db)); q = cat(q, ", RF CHECK ");
+        if (m->thru_chk_db < 0) q = cat(q, MINUS);
+        q = dt_fmt_uint(q, (uint32_t)(m->thru_chk_db < 0 ? -m->thru_chk_db : m->thru_chk_db)); cat(q, " dB");
+        dt_text(50, y + 36, &dt_font_small, T->muted, DT_LEFT, dt_strdup(d));
+        q = cat(d, "PORT 2 raw range (pp) "); dt_fmt_uint(q, m->thru_pp);
+        dt_text(50, y + 52, &dt_font_small, T->muted, DT_LEFT, dt_strdup(d));
+      }
+#endif
     } else {
       dt_frame(18, y + 2, 20, 20, 2, T->muted);
       dt_rect(27, y + 6, 2, 2, T->muted);

@@ -179,6 +179,7 @@ static int sim_drift, sim_cal_done;
 static int8_t dt_loaded_slot = -1;
 void dt_f1_cal_done(int slot) { (void)slot; sim_cal_done++; sim_drift = 0; }
 int dt_f1_cal_drift(void) { return sim_drift; }
+int dt_f1_thru_probe(freq_t f, int *pp) { (void)f; *pp = 15045; return -6; }
 int dt_f1_log_name(uint16_t seq, const char *s) { if (seq < 64) { strncpy(sim_log_nm[seq], s, 12); sim_log_nm[seq][12] = 0; } return 1; }
 const char *dt_f1_saved_name(uint16_t saved_seq) {
   for (int i = sim_logs < 63 ? sim_logs : 63; i > 0; i--) if (sim_log_saved[i] == saved_seq) return sim_log_nm[i][0] ? sim_log_nm[i] : 0;

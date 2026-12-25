@@ -732,6 +732,7 @@ static void cal_collect(int type) {
     for (int i = 0; i < sweep_points; i++) {
       cf_t t;
       rf_set_freq(getFrequency(i));
+      (void)rf_p2_pp();                     // RC3: RF CHECK's order exactly (input 1, back to 3, then S21)
       if (!rf_measure_s21(&t, 480, 0) || !isfinite(t.re) || !isfinite(t.im)) t.re = t.im = 0;
       cal_data[CAL_THRU][i][0] = t.re; cal_data[CAL_THRU][i][1] = t.im;
       if ((i & 15) == 0) (void)now_ms();

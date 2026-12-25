@@ -62,6 +62,8 @@ static void dt_call_open(void);
 static void dt_rfc_run(void);
 static void dt_touch_repeat(int k);
 static char dt_call_buf[14];                       // the call sign being typed (or a name, DM5CQ-7)
+static int16_t dt_thru_chk_mhz, dt_thru_mid_db, dt_thru_chk_db; static uint16_t dt_thru_pp;   // DM5CQ RC3
+int dt_f1_thru_probe(freq_t f, int *pp);
 static int dt_thru_db = -199;                      // DM5CQ-9: the last THRU's level against the bridge, dB (median)
 static uint8_t dt_save_err;                        // DM5CQ-9: SAVE found no complete sweep: "NOT SAVED"
 static uint8_t dt_name_mode;                       // DM5CQ-7: 1 = the keyboard names a saved measurement
@@ -160,7 +162,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
 #define DT_FV2_NAME "NanoVNA-F V3 port "
 #elif defined(DT_F1)              // original NanoVNA-F: its own version number (the same number is in NANOVNA_F/Makefile)
 #undef DT_FV2_VERSION
-#define DT_FV2_VERSION "V1.0-DM5CQ-RC2"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
+#define DT_FV2_VERSION "V1.0-DM5CQ-RC3"   // DM5CQ fork: USB, brightness, dimming, charge mark, 23 cm, SWR colours, PORT 2, call sign, log
 #define DT_FV2_NAME "NanoVNA-F port "
 #elif defined(DT_FV2_REVC)        // Rev.C: DipStick 2.0 (fits with #349 size build; no sixth slot / Everything)
 #undef DT_FV2_VERSION
@@ -1215,6 +1217,8 @@ static void dt_build_model(void) {
       M.cal_thru = 1;
 #ifdef DT_F1
       M.thru_db = dt_thru_db;
+      M.thru_chk_mhz = U.cal_warn ? dt_thru_chk_mhz : 0; M.thru_mid_db = dt_thru_mid_db;
+      M.thru_chk_db = dt_thru_chk_db; M.thru_pp = dt_thru_pp;
 #endif
       // After the three steps it can be skipped. Opened from a PORT 2 screen there is nothing to
       // skip: the way out is one step back, and says so
@@ -2680,6 +2684,16 @@ static void dt_thru_measure(void) {
     sum += r;
   }
   { float av = n ? sum / n : -199.0f; dt_thru_db = (int)(av < 0 ? av - 0.5f : av + 0.5f); }
+  dt_thru_chk_mhz = 0;
+  if (weak > n / 2 && n > 0) {                     // RC3: refused. The middle point again, as RF CHECK reads it
+    int mid = n / 2, pp = 0;
+    const float *t = cal_data[CAL_THRU][mid];
+    float tt = t[0] * t[0] + t[1] * t[1], r = tt > 1e-10f ? 10.0f * log10f(tt) : -99.0f;
+    dt_thru_mid_db = (int16_t)(r - 0.5f);
+    dt_thru_chk_db = (int16_t)dt_f1_thru_probe(getFrequency(mid), &pp);
+    dt_thru_pp = (uint16_t)(pp < 0 ? 0 : pp > 65535 ? 65535 : pp);
+    dt_thru_chk_mhz = (int16_t)(getFrequency(mid) / 1000000u);
+  }
 #else
   for (int i = 0; i < n; i++) {
     const float *t = cal_data[CAL_THRU][i], *e = cal_data[ETERM_ER][i];

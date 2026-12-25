@@ -143,6 +143,10 @@ typedef struct {
   uint8_t bat_low;       // DM5CQ-7: battery under 15 % and not charging
   uint8_t bandplan;      // DM5CQ-7: draw the Region 1 band plan strip
   int16_t thru_db;       // DM5CQ-9: the last THRU step's PORT 2 level against the bridge, dB
+  int16_t thru_chk_mhz;  // DM5CQ RC3: a refused THRU step reads the middle again as RF CHECK does: where (MHz),
+  int16_t thru_mid_db;   //   what the step read there (dB), what RF CHECK's way reads there now (dB),
+  int16_t thru_chk_db;   //   and PORT 2's raw sample range there (0: nothing shown)
+  uint16_t thru_pp;
   const char *trim1;     // DM5CQ-9: "~4.2 cm each end" for the antenna type in Settings, or NULL
   // keys along the bottom (up to 5, last one is the main action); NULL = unused.
   // DT_KEY_DOWN / DT_KEY_UP draw as a triangle instead of text.
