@@ -571,6 +571,34 @@ static bool sweep_wants_s21(void);          // a PORT 2 screen is open (below, a
 #endif
 
 // One sweep into measured[0]. Returns false if a key or touch cut it short.
+#ifdef DT_F1
+// DM5CQ RC11: on HW 2.2 the codec now and then gives no samples for a moment; rf_measure_s11() then says so and
+// returns 0, which the sweep stored as a reading of 0. One such point in a calibration gave an open PORT 1
+// "Z -30 - j12 ohm" and a false dip on 70 cm (DM5CQ). So a reading without samples is taken again (up to three
+// times), and for a calibration (robust) every point is read twice: if the two differ by more than 3 %, a third
+// reading decides and the two that agree are averaged.
+static int dt_f1_read(cf_t *g, uint32_t n) {
+  for (int k = 0; k < 3; k++)
+    if (rf_measure_s11(g, n) && isfinite(g->re) && isfinite(g->im)) return 1;
+  return 0;
+}
+static float dt_f1_d2(const cf_t *a, const cf_t *b) { float x = a->re - b->re, y = a->im - b->im; return x * x + y * y; }
+static void dt_f1_s11(cf_t *g, uint32_t n, bool robust) {
+  cf_t a, b, c;
+  if (!dt_f1_read(&a, n)) a.re = a.im = 0;
+  if (!robust) { *g = a; return; }
+  if (!dt_f1_read(&b, n)) b = a;
+  float m2 = a.re * a.re + a.im * a.im, mb = b.re * b.re + b.im * b.im;
+  if (mb > m2) m2 = mb;
+  if (dt_f1_d2(&a, &b) <= 9e-4f * m2) { g->re = (a.re + b.re) * 0.5f; g->im = (a.im + b.im) * 0.5f; return; }
+  if (!dt_f1_read(&c, n)) c = a;
+  float ab = dt_f1_d2(&a, &b), ac = dt_f1_d2(&a, &c), bc = dt_f1_d2(&b, &c);
+  const cf_t *p = &a, *q = &b;
+  if (ac <= ab && ac <= bc) q = &c; else if (bc <= ab && bc <= ac) { p = &b; q = &c; }
+  g->re = (p->re + q->re) * 0.5f; g->im = (p->im + q->im) * 0.5f;
+}
+#endif
+
 static bool sweep(bool break_on_operation) {
 #ifdef DT_DEEPVNA
   dt_sweep_fresh = false;
@@ -600,7 +628,12 @@ static bool sweep(bool break_on_operation) {
 #ifdef DT_S21
     if (s21) {
       cf_t th;
+#ifdef DT_F1
+      dt_f1_s11(&g, sweep_nsamp, false);    // RC11: a reading without samples is taken again
+      for (int k = 0; k < 3; k++) if (rf_measure_s21(&th, sweep_nsamp, 0) && isfinite(th.re) && isfinite(th.im)) break;
+#else
       rf_measure_s11_s21(&g, &th, sweep_nsamp);
+#endif
       if (et) {
         float e[2], t = 0;
         int k = same_grid ? i : cal_pos(f, &t);
@@ -615,7 +648,11 @@ static bool sweep(bool break_on_operation) {
       measured[1][i][0] = th.re; measured[1][i][1] = th.im;
     } else
 #endif
+#ifdef DT_F1
+    dt_f1_s11(&g, sweep_nsamp, sweep_nsamp == NSAMP_CAL && !apply);   // RC11: a calibration reads every point twice
+#else
     rf_measure_s11(&g, sweep_nsamp);
+#endif
 #endif
     float d[2] = {g.re, g.im};
     if (apply) {
@@ -740,7 +777,9 @@ static void cal_collect(int type) {
       cf_t t;
       rf_set_freq(getFrequency(i));
       (void)rf_p2_pp();                     // RC3: RF CHECK's order exactly (input 1, back to 3, then S21)
-      if (!rf_measure_s21(&t, 480, 0) || !isfinite(t.re) || !isfinite(t.im)) t.re = t.im = 0;
+      int ok = 0;
+      for (int k = 0; k < 3 && !ok; k++) ok = rf_measure_s21(&t, 480, 0) && isfinite(t.re) && isfinite(t.im);   // RC11
+      if (!ok) t.re = t.im = 0;
       cal_data[CAL_THRU][i][0] = t.re; cal_data[CAL_THRU][i][1] = t.im;
       if ((i & 15) == 0) (void)now_ms();
       console_poll();
